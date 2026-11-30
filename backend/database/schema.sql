@@ -239,3 +239,6 @@ FROM users
 WHERE email = 'asif@gmail.com' AND role = 'merchant';
 
 SELECT to_regclass('public.products');
+
+
+-- DROP TABLE employees;

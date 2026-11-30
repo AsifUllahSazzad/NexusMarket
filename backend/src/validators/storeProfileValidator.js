@@ -1,13 +1,31 @@
 import { body } from "express-validator";
 
 export const storeValidation = [
+  // Store Banner (required)
+  body("storeBanner")
+    .trim()
+    .notEmpty()
+    .withMessage("Store banner is required.")
+    .bail()
+    .matches(/^data:image\/(jpeg|jpg|png|webp);base64,/)
+    .withMessage("Store banner must be a valid JPG, PNG, or WebP image."),
+
+  // Store Logo (required)
+  body("storeLogo")
+    .trim()
+    .notEmpty()
+    .withMessage("Store logo is required.")
+    .bail()
+    .matches(/^data:image\/(jpeg|jpg|png|webp);base64,/)
+    .withMessage("Store logo must be a valid JPG, PNG, or WebP image."),
+
   // Store name
   body("storeName")
     .trim()
     .notEmpty()
     .withMessage("Store name is required.")
     .bail()
-    .isLength({ min: 4, max: 100 })
+    .isLength({ min: 4, max: 60 })
     .withMessage("Store name must be between 4 and 100 characters."),
 
   // Store handle
@@ -25,8 +43,8 @@ export const storeValidation = [
   body("tagline")
     .optional({ checkFalsy: true })
     .trim()
-    .isLength({ max: 255 })
-    .withMessage("Tagline cannot exceed 255 characters."),
+    .isLength({ max: 200 })
+    .withMessage("Tagline cannot exceed 200 characters."),
 
   // Description (optional)
   body("description")
