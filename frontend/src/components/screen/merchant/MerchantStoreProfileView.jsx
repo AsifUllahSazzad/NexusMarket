@@ -68,24 +68,64 @@ export const MerchantStoreProfileView = ({
         return next;
       });
     }
+
     if (submitError) {
       setSubmitError("");
     }
   };
 
-  const handleImageUpload = (e, field) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setForm((prev) => ({ ...prev, [field]: reader.result }));
-        if (field === "logoUrl") setLogoError(false);
-        if (field === "bannerUrl") setBannerError(false);
+
+const handleImageUpload = (e, field) => {
+  const file = e.target.files?.[0];
+
+  if (!file) return;
+
+  // Validate file type
+  if (!file.type.startsWith("image/")) {
+    setErrors((prev) => ({
+      ...prev,
+      [field]: "Please select a valid image.",
+    }));
+    return;
+  }
+
+  const reader = new FileReader();
+
+  reader.onload = () => {
+    if (typeof reader.result === "string") {
+      // Update selected image
+      setForm((prev) => ({
+        ...prev,
+        [field]: reader.result,
+      }));
+
+      // Reset image preview error
+      if (field === "logoUrl") {
+        setLogoError(false);
       }
-    };
-    reader.readAsDataURL(file);
+
+      if (field === "bannerUrl") {
+        setBannerError(false);
+      }
+
+      // Clear corresponding validation error
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+
+      // Clear submission error
+      setSubmitError("");
+    }
   };
+
+  reader.readAsDataURL(file);
+
+  // Allow selecting the same file again
+  e.target.value = "";
+};
+
 
   const handleToggleSample = () => {
     if (!sampleProfile) return;
@@ -109,6 +149,8 @@ export const MerchantStoreProfileView = ({
     const errors = {};
 
     const {
+      storeBanner = "",
+      storeLogo = "",
       storeName = "",
       handle = "",
       tagline = "",
@@ -120,7 +162,17 @@ export const MerchantStoreProfileView = ({
       postalCode = "",
     } = storeProfileData;
 
-    // 1. Store name
+    // 1. Store Banner
+    if (!storeBanner) {
+      errors.bannerUrl = "Store banner is required.";
+    }
+
+    // 2. Store Logo
+    if (!storeLogo) {
+      errors.logoUrl = "Store logo is required.";
+    }
+
+    // 3. Store name
     if (!storeName) {
       errors.name = "Store name is required.";
     } else if (storeName.length < 4) {
@@ -129,7 +181,7 @@ export const MerchantStoreProfileView = ({
       errors.name = "Store name cannot exceed 60 characters.";
     }
 
-    // 2. Store handle
+    // 4. Store handle
     if (!handle) {
       errors.handle = "Store handle is required.";
     } else if (!/^@[a-zA-Z0-9-_]{3,30}$/.test(handle)) {
@@ -137,17 +189,17 @@ export const MerchantStoreProfileView = ({
         "Handle must start with @ and contain 3-30 letters, numbers, or underscores.";
     }
 
-    // 3. Tagline (optional)
-    if (tagline.length > 120) {
-      errors.tagline = "Tagline cannot exceed 120 characters.";
+    // 5. Tagline (optional)
+    if (tagline.length > 200) {
+      errors.tagline = "Tagline cannot exceed 200 characters.";
     }
 
-    // 4. Description (optional)
+    // 6. Description (optional)
     if (description.length > 2000) {
       errors.description = "Description cannot exceed 2000 characters.";
     }
 
-    // 5. Support email
+    // 7. Support email
     if (!email) {
       errors.email = "Support email is required.";
     } else if (
@@ -157,14 +209,14 @@ export const MerchantStoreProfileView = ({
       errors.email = "Enter a valid support email address.";
     }
 
-    // 6. Contact phone (Bangladesh)
+    // 8. Contact phone (Bangladesh)
     if (!phone) {
       errors.phone = "Contact phone number is required.";
     } else if (!/^(\+8801[3-9]\d{8}|01[3-9]\d{8})$/.test(phone)) {
       errors.phone = "Enter a valid Bangladesh mobile number.";
     }
 
-    // 7. Address
+    // 9. Address
     if (!address) {
       errors.address = "Street address is required.";
     } else if (address.length < 5) {
@@ -173,7 +225,7 @@ export const MerchantStoreProfileView = ({
       errors.address = "Address cannot exceed 250 characters.";
     }
 
-    // 8. City
+    // 10. City
     if (!city) {
       errors.city = "City is required.";
     } else if (city.length < 2) {
@@ -182,7 +234,7 @@ export const MerchantStoreProfileView = ({
       errors.city = "City cannot exceed 100 characters.";
     }
 
-    // 9. Postal code (Bangladesh)
+    // 11. Postal code (Bangladesh)
     if (!postalCode) {
       errors.postalCode = "Postal code is required.";
     } else if (!/^\d{4}$/.test(postalCode)) {
@@ -195,12 +247,13 @@ export const MerchantStoreProfileView = ({
   const normalizeStoreForm = (form) => {
     let handle = form.handle?.trim() || "";
 
-    // Add @ automatically
     if (handle && !handle.startsWith("@")) {
       handle = `@${handle}`;
     }
 
     return {
+      storeBanner: form.bannerUrl?.trim() || "",
+      storeLogo: form.logoUrl?.trim() || "",
       storeName: form.name?.trim() || "",
       handle,
       tagline: form.tagline?.trim() || "",
@@ -330,6 +383,20 @@ export const MerchantStoreProfileView = ({
               className="sr-only"
             />
           </label>
+
+          {errors.bannerUrl && (
+            <p
+              role="alert"
+              className="absolute top-16 right-4 flex items-center gap-1 
+    text-[11px] font-medium text-error bg-surface-container-lowest 
+    px-2 py-1 rounded-lg shadow-sm"
+            >
+              <span className="material-symbols-outlined text-[14px]">
+                error
+              </span>
+              {errors.bannerUrl}
+            </p>
+          )}
         </div>
 
         <div className="px-6 pb-6 pt-0 flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-10 relative z-10">
@@ -371,6 +438,19 @@ export const MerchantStoreProfileView = ({
                 className="sr-only"
               />
             </label>
+
+            {errors.logoUrl && (
+              <p
+                role="alert"
+                className="absolute top-20 right-4 flex items-center gap-1 
+    text-[11px] font-medium text-error "
+              >
+                <span className="material-symbols-outlined text-[14px]">
+                  error
+                </span>
+                {errors.logoUrl}
+              </p>
+            )}
 
             {!isCreateMode && onOpenPublicStore && (
               <button
