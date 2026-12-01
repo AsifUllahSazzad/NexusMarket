@@ -116,6 +116,10 @@ CREATE TABLE IF NOT EXISTS merchant_stores (
     merchant_id BIGINT NOT NULL UNIQUE
         REFERENCES users(id) ON DELETE CASCADE,
 
+    store_banner TEXT NOT NULL,
+
+    store_logo TEXT NOT NULL,
+
     store_name VARCHAR(200) NOT NULL,
 
     store_handle VARCHAR(220) NOT NULL UNIQUE
@@ -123,9 +127,6 @@ CREATE TABLE IF NOT EXISTS merchant_stores (
 
     tagline VARCHAR(255),
     description TEXT,
-
-    logo_url TEXT,
-    banner_url TEXT,
 
     contact_email VARCHAR(255),
     contact_phone VARCHAR(30),
@@ -241,4 +242,4 @@ WHERE email = 'asif@gmail.com' AND role = 'merchant';
 SELECT to_regclass('public.products');
 
 
--- DROP TABLE employees;
+DROP TABLE merchant_stores;

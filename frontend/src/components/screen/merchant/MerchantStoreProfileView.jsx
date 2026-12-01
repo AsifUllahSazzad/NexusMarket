@@ -74,58 +74,56 @@ export const MerchantStoreProfileView = ({
     }
   };
 
+  const handleImageUpload = (e, field) => {
+    const file = e.target.files?.[0];
 
-const handleImageUpload = (e, field) => {
-  const file = e.target.files?.[0];
+    if (!file) return;
 
-  if (!file) return;
-
-  // Validate file type
-  if (!file.type.startsWith("image/")) {
-    setErrors((prev) => ({
-      ...prev,
-      [field]: "Please select a valid image.",
-    }));
-    return;
-  }
-
-  const reader = new FileReader();
-
-  reader.onload = () => {
-    if (typeof reader.result === "string") {
-      // Update selected image
-      setForm((prev) => ({
+    // Validate file type
+    if (!file.type.startsWith("image/")) {
+      setErrors((prev) => ({
         ...prev,
-        [field]: reader.result,
+        [field]: "Please select a valid image.",
       }));
-
-      // Reset image preview error
-      if (field === "logoUrl") {
-        setLogoError(false);
-      }
-
-      if (field === "bannerUrl") {
-        setBannerError(false);
-      }
-
-      // Clear corresponding validation error
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next[field];
-        return next;
-      });
-
-      // Clear submission error
-      setSubmitError("");
+      return;
     }
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        // Update selected image
+        setForm((prev) => ({
+          ...prev,
+          [field]: reader.result,
+        }));
+
+        // Reset image preview error
+        if (field === "logoUrl") {
+          setLogoError(false);
+        }
+
+        if (field === "bannerUrl") {
+          setBannerError(false);
+        }
+
+        // Clear corresponding validation error
+        setErrors((prev) => {
+          const next = { ...prev };
+          delete next[field];
+          return next;
+        });
+
+        // Clear submission error
+        setSubmitError("");
+      }
+    };
+
+    reader.readAsDataURL(file);
+
+    // Allow selecting the same file again
+    e.target.value = "";
   };
-
-  reader.readAsDataURL(file);
-
-  // Allow selecting the same file again
-  e.target.value = "";
-};
-
 
   const handleToggleSample = () => {
     if (!sampleProfile) return;
@@ -295,6 +293,8 @@ const handleImageUpload = (e, field) => {
     try {
       await onSaveProfile(storeProfileData);
     } catch (error) {
+      console.log("Errors: ", error.response?.data?.errors);
+
       setSubmitError(
         error.response?.data?.message ||
           "Something went wrong. Please try again.",

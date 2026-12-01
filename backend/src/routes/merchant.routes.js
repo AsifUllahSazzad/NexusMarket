@@ -8,6 +8,7 @@ import {
   resubmitMerchantApplicationController,
 } from "../controllers/merchant.application.controller.js";
 import { storeValidation } from "../validators/storeProfileValidator.js";
+import { validate } from "../middleware/validate.middleware.js";
 
 const router = Router();
 
@@ -24,7 +25,7 @@ router.post(
 );
 
 // Create Store Profile
-router.put("/store/profile", storeValidation, postMerchantStore);
+router.put("/store/profile", storeValidation, validate, postMerchantStore);
 
 //
 export default router;

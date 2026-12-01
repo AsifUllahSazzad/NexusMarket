@@ -7,8 +7,8 @@ export const storeValidation = [
     .notEmpty()
     .withMessage("Store banner is required.")
     .bail()
-    .matches(/^data:image\/(jpeg|jpg|png|webp);base64,/)
-    .withMessage("Store banner must be a valid JPG, PNG, or WebP image."),
+    .matches(/^data:image\/(jpeg|jpg|png|webp|avif);base64,/)
+    .withMessage("Store banner must be a valid JPG, PNG, WebP, or Avif image."),
 
   // Store Logo (required)
   body("storeLogo")
@@ -16,8 +16,8 @@ export const storeValidation = [
     .notEmpty()
     .withMessage("Store logo is required.")
     .bail()
-    .matches(/^data:image\/(jpeg|jpg|png|webp);base64,/)
-    .withMessage("Store logo must be a valid JPG, PNG, or WebP image."),
+    .matches(/^data:image\/(jpeg|jpg|png|webp|avif);base64,/)
+    .withMessage("Store logo must be a valid JPG, PNG, WebP, or Avif image."),
 
   // Store name
   body("storeName")
