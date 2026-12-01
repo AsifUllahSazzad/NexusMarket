@@ -253,7 +253,7 @@ export const MerchantStoreProfileView = ({
       storeBanner: form.bannerUrl?.trim() || "",
       storeLogo: form.logoUrl?.trim() || "",
       storeName: form.name?.trim() || "",
-      handle,
+      handle: handle.toLowerCase(),
       tagline: form.tagline?.trim() || "",
       description: form.description?.trim() || "",
       email: form.email?.trim().toLowerCase() || "",

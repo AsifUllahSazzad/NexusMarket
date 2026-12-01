@@ -270,6 +270,8 @@ export const resubmitMerchantApplication = async (
 // Create merchant store
 export const createMerchantStore = async (merchantId, storeProfileData) => {
   const {
+    storeBanner,
+    storeLogo,
     storeName,
     handle,
     tagline,
@@ -282,9 +284,13 @@ export const createMerchantStore = async (merchantId, storeProfileData) => {
     postalCode,
   } = storeProfileData;
 
+  console.log(storeBanner, storeLogo)
+
   const query = `
   INSERT INTO merchant_stores (
       merchant_id,
+      store_banner,
+      store_logo,
       store_name,
       store_handle,
       tagline,
@@ -305,6 +311,8 @@ export const createMerchantStore = async (merchantId, storeProfileData) => {
 
   const values = [
     merchantId,
+    storeBanner,
+    storeLogo,
     storeName,
     handle,
     tagline || null,
@@ -315,11 +323,9 @@ export const createMerchantStore = async (merchantId, storeProfileData) => {
     address,
     city,
     postalCode,
-    created_at,
-    updated_at,
   ];
 
-  const result = pool.query(query, values);
+  const result = await pool.query(query, values);
 
   return result.rows[0] || null;
 };

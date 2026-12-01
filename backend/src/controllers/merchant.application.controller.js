@@ -214,7 +214,7 @@ export const postMerchantStore = async (req, res) => {
       storeBanner: req.body.bannerUrl?.trim() || "",
       storeLogo: req.body.logoUrl?.trim() || "",
       storeName: req.body.storeName?.trim() || "",
-      handle: req.body.handle?.trim() || "",
+      handle: req.body.handle?.trim() || req.body.handle?.toLowerCase() || "",
       tagline: req.body.tagline?.trim() || "",
       description: req.body.description?.trim() || "",
       email: req.body.email?.trim().toLowerCase() || "",

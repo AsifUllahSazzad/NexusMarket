@@ -33,6 +33,7 @@ export const storeValidation = [
     .trim()
     .notEmpty()
     .withMessage("Store handle is required.")
+    .toLowerCase()
     .bail()
     .matches(/^@[a-zA-Z0-9_]{3,30}$/)
     .withMessage(
