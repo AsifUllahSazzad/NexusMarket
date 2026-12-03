@@ -343,14 +343,14 @@ export const findMerchantStore = async (merchantId) => {
 };
 
 // Get Merchant Store
-export const hasMerchantStore = async (authenticateId) => {
+export const hasMerchantStore = async (merchantId) => {
   const query = `
     SELECT *
     FROM merchant_stores
     WHERE merchant_id = $1;
   `;
 
-  const result = await pool.query(query, [authenticateId]);
+  const result = await pool.query(query, [merchantId]);
 
   return result.rows[0] || null;
 };

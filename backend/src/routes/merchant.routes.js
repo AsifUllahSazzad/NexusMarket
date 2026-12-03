@@ -3,6 +3,7 @@ import { Router } from "express";
 import { authenticateToken } from "../middleware/authenticateToken.js";
 
 import {
+  getMerchantStore,
   getMyMerchantApplication,
   postMerchantStore,
   resubmitMerchantApplicationController,

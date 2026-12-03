@@ -278,23 +278,32 @@ export const postMerchantStore = async (req, res) => {
 // Get Single Merchant Store
 export const getMerchantStore = async (req, res) => {
   try {
-    const authenticateId = req.user?.id;
+    const merchantId = req.user?.id;
 
-    const hasStore = await hasMerchantStore(authenticateId);
+    // Ensure authenticated merchant ID exists
+    if (!merchantId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+    }
+
+    const hasStore = await hasMerchantStore(merchantId);
 
     return res.status(200).json({
       success: true,
       hasStore,
       message: hasStore
         ? "Merchant store already exists."
-        : "Merchant does not have a store yet.",
+        : "Merchant store does not exist.",
     });
   } catch (error) {
-    console.error("Check merchant store error:", error);
+    console.error("Get merchant store error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to check merchant store.",
+      message:
+        "An unexpected error occurred while checking the merchant store.",
     });
   }
 };

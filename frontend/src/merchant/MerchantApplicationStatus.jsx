@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { MerchantPending } from "../pages/merchant/MerchantPending";
 import { MerchantRejected } from "../pages/merchant/MerchantRejected";
 import { useNavigate } from "react-router";
+import MerchantDashboardScreen from "./MerchantDashboardScreen";
 
 const MerchantApplicationStatus = () => {
   const [application, setApplication] = useState(null);

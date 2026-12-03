@@ -25,9 +25,11 @@ const MerchantDashboardScreen = ({
   } = MERCHANT_DASHBOARD_DATA;
 
   // data
-  const { application } = useLoaderData();
+  // const {profileResponseData} = useLoaderData();
 
-  console.log(application);
+  // const {application} = profileResponseData
+
+  // console.log(application)
 
   const [activeNav, setActiveNav] = useState("dashboard");
   const [period, setPeriod] = useState("30d");
