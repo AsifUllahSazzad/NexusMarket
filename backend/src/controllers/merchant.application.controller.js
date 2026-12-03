@@ -13,7 +13,7 @@ import { getMerchantApplicationByUserId } from "../models/merchantApplicationMod
 export const registerMerchant = async (req, res, next) => {
   const {
     name,
-    storeName,
+    accountType,
     email,
     phone,
     category,
@@ -48,7 +48,7 @@ export const registerMerchant = async (req, res, next) => {
     const result = await createMerchantApplication(
       client,
       name,
-      storeName,
+      accountType,
       email,
       phone,
       category,
@@ -108,7 +108,7 @@ export const getMyMerchantApplication = async (req, res) => {
   try {
     const userId = req.user.id;
 
-    const application = await getMerchantApplicationByUserId(userId, pool);
+    const application = await getMerchantApplicationByUserId(userId);
 
     if (!application) {
       return res.status(404).json({
@@ -143,7 +143,7 @@ export const resubmitMerchantApplicationController = async (req, res, next) => {
     // 3. Get submitted form data
     const {
       ownerName,
-      storeName,
+      accountType,
       category,
       tradeLicense,
       phone,
@@ -151,7 +151,7 @@ export const resubmitMerchantApplicationController = async (req, res, next) => {
     } = req.body;
 
     // 4. Basic validation
-    if (!ownerName || !storeName || !category || !tradeLicense || !phone) {
+    if (!ownerName || !accountType || !category || !tradeLicense || !phone) {
       return res.status(400).json({
         success: false,
         message: "All fields are required.",
@@ -172,10 +172,9 @@ export const resubmitMerchantApplicationController = async (req, res, next) => {
     const result = await resubmitMerchantApplication(
       userId,
       applicationId,
-      pool,
       {
         ownerName,
-        storeName,
+        accountType,
         category,
         tradeLicense,
         phone,
@@ -278,3 +277,18 @@ export const postMerchantStore = async (req, res) => {
     });
   }
 };
+
+
+
+// Get Single Merchant Store
+export const getMerchantStore = async (req, res) => {
+  try{
+     const authenticateId = req.user?.id
+
+     
+
+  } catch(error) {
+
+  }
+
+}

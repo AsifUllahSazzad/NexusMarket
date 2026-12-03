@@ -27,5 +27,8 @@ router.post(
 // Create Store Profile
 router.put("/store/profile", storeValidation, validate, postMerchantStore);
 
-//
+// Get Single Merchant Store
+
+
+
 export default router;

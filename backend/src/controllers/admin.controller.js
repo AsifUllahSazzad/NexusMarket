@@ -31,7 +31,7 @@ export async function getAdminProfile(req, res, next) {
 // Get pending applications
 export const getPendingApplicationsController = async (req, res, next) => {
   try {
-    const applications = await getPendingApplications(pool);
+    const applications = await getPendingApplications();
 
     return res.status(200).json({
       success: true,
@@ -51,7 +51,6 @@ export const approveApplicationController = async (req, res, next) => {
     console.log("->applicationID", applicationId);
 
     const application = await approveMerchantApplication(
-      pool,
       applicationId,
       req.user.id,
     );
@@ -94,7 +93,6 @@ export const rejectApplicationController = async (req, res, next) => {
     }
 
     const application = await rejectMerchantApplication(
-      pool,
       applicationId,
       req.user.id,
       rejectionReason,

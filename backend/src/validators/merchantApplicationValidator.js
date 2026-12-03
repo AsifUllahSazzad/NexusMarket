@@ -10,17 +10,6 @@ export const merchantApplicationValidator = [
     .matches(/^[A-Za-z\s]+$/)
     .withMessage("Name can only contain letters and spaces"),
 
-  body("storeName")
-    .isString()
-    .withMessage("Studio or brand name must be text")
-    .trim()
-    .notEmpty()
-    .withMessage("Studio or brand name is required")
-    .isLength({ min: 4 })
-    .withMessage("Store name must be at least 4 characters")
-    .isLength({ max: 50 })
-    .withMessage("Brand name cannot exceed 50 characters"),
-
   body("email")
     .trim()
     .notEmpty()

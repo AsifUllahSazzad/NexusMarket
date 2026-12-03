@@ -3,7 +3,7 @@ import pool from "../config/db.js";
 export const createMerchantApplication = async (
   client,
   name,
-  storeName,
+  accountType,
   email,
   phone,
   category,
@@ -12,7 +12,7 @@ export const createMerchantApplication = async (
 ) => {
   // Normalize input values
   const nameNormalization = name.trim();
-  const storeNameNormalization = storeName.trim();
+  const accountTypeNormalization = accountType.trim();
   const emailNormalization = email.trim().toLowerCase();
   const phoneNormalization = phone.trim();
   const categoryNormalization = category.trim();
@@ -51,7 +51,7 @@ export const createMerchantApplication = async (
   const applicationQuery = `
     INSERT INTO merchant_applications (
       user_id,
-      brand_name,
+      seller_account_type,
       primary_product_category,
       trade_license_code,
       status
@@ -60,7 +60,7 @@ export const createMerchantApplication = async (
     RETURNING
        id AS application_id,
       user_id,
-      brand_name,
+      seller_account_type,
       primary_product_category,
       trade_license_code,
       status,
@@ -69,7 +69,7 @@ export const createMerchantApplication = async (
 
   const applicationResult = await client.query(applicationQuery, [
     user.id,
-    storeNameNormalization,
+    accountTypeNormalization,
     categoryNormalization,
     tradeLicenseNormalization,
   ]);
@@ -84,7 +84,7 @@ export const createMerchantApplication = async (
 };
 
 // Get Merchant Application by User ID
-export const getMerchantApplicationByUserId = async (userId, pool) => {
+export const getMerchantApplicationByUserId = async (userId) => {
   const query = `
     SELECT
       ma.id AS application_id,
@@ -95,7 +95,7 @@ export const getMerchantApplicationByUserId = async (userId, pool) => {
       u.mobile_phone AS phone,
       u.created_at AS registered_at,
 
-      ma.brand_name AS store_name,
+      ma.seller_account_type AS account_type,
       ma.primary_product_category AS category,
       ma.trade_license_code AS trade_license,
 
@@ -122,7 +122,6 @@ export const getMerchantApplicationByUserId = async (userId, pool) => {
 export const resubmitMerchantApplication = async (
   userId,
   applicationId,
-  pool,
   payload,
 ) => {
   const client = await pool.connect();
@@ -183,7 +182,7 @@ export const resubmitMerchantApplication = async (
           application_id,
           version,
           owner_name,
-          brand_name,
+          seller_account_type,
           primary_product_category,
           trade_license_code,
           mobile_phone,
@@ -195,7 +194,7 @@ export const resubmitMerchantApplication = async (
         applicationId,
         nextVersion,
         payload.ownerName,
-        payload.storeName,
+        payload.accountType,
         payload.category,
         payload.tradeLicense,
         payload.phone,
@@ -208,7 +207,7 @@ export const resubmitMerchantApplication = async (
       `
         UPDATE merchant_applications
         SET
-          brand_name = $1,
+          seller_account_type = $1,
           primary_product_category = $2,
           trade_license_code = $3,
           status = 'pending',
@@ -219,7 +218,7 @@ export const resubmitMerchantApplication = async (
           AND user_id = $5
       `,
       [
-        payload.storeName,
+        payload.accountType,
         payload.category,
         payload.tradeLicense,
         applicationId,
@@ -234,7 +233,7 @@ export const resubmitMerchantApplication = async (
           ma.id AS application_id,
           ma.user_id,
           u.full_name AS owner_name,
-          ma.brand_name AS store_name,
+          ma.seller_account_type AS account_type,
           ma.primary_product_category AS category,
           ma.trade_license_code AS trade_license,
           u.mobile_phone AS phone,

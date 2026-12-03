@@ -16,21 +16,31 @@ CREATE TABLE IF NOT EXISTS users (
 -- Create buyer_profiles table
 CREATE TABLE IF NOT EXISTS buyer_profiles (
     user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+
     delivery_city VARCHAR(100) NOT NULL
 );
 
 -- Create merchant_applications table
 CREATE TABLE IF NOT EXISTS merchant_applications (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    brand_name VARCHAR(150) NOT NULL,
+
+    seller_account_type TEXT NOT NULL,
+
     primary_product_category VARCHAR(100) NOT NULL,
+
     trade_license_code TEXT NOT NULL,
+    
     status VARCHAR(20) NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending', 'approved', 'rejected')),
+
     reviewed_by BIGINT REFERENCES users(id),
+
     reviewed_at TIMESTAMPTZ,
+
     rejection_reason TEXT,
+
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -59,7 +69,9 @@ CREATE TABLE IF NOT EXISTS merchant_application_submissions (
     version INTEGER NOT NULL,
 
     owner_name VARCHAR(150) NOT NULL,
-    brand_name VARCHAR(150) NOT NULL,
+
+    seller_account_type TEXT NOT NULL,
+
     primary_product_category VARCHAR(100) NOT NULL,
 
     trade_license_code TEXT NOT NULL,
@@ -219,7 +231,12 @@ SELECT * FROM merchant_stores;
 SELECT to_regclass('public.products');
 
 
-DROP TABLE products;
+DELETE FROM buyer_profiles;
+
+DROP TABLE merchant_application_submissions CASCADE;
+
+
+-- DROP TABLE products;
 
 --   DROP DATABASE nexusmarketdb WITH (FORCE);
 
@@ -241,5 +258,3 @@ WHERE email = 'asif@gmail.com' AND role = 'merchant';
 
 SELECT to_regclass('public.products');
 
-
-DROP TABLE merchant_stores;

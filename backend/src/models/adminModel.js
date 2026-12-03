@@ -20,12 +20,12 @@ export async function findAdminById(userId) {
 }
 
 // Admin Sees Pending Merchant Applications
-export async function getPendingApplications(pool) {
+export async function getPendingApplications() {
   const query = `
     SELECT
       ma.id,
       ma.user_id,
-      ma.brand_name,
+      ma.seller_account_type,
       ma.primary_product_category,
       ma.status,
       ma.created_at,
@@ -45,7 +45,7 @@ export async function getPendingApplications(pool) {
 }
 
 // Approve Merchant Application by Admin
-export async function approveMerchantApplication(pool, applicationId, adminId) {
+export async function approveMerchantApplication(applicationId, adminId) {
   const query = `
     UPDATE merchant_applications  
     SET
@@ -55,7 +55,7 @@ export async function approveMerchantApplication(pool, applicationId, adminId) {
       rejection_reason = NULL
     WHERE id = $1
       AND status = 'pending'
-    RETURNING id, user_id, brand_name, status, reviewed_by, reviewed_at;
+    RETURNING id, user_id, seller_account_type, primary_product_category, status, reviewed_by, reviewed_at;
   `;
 
   const result = await pool.query(query, [applicationId, adminId]);
@@ -65,7 +65,6 @@ export async function approveMerchantApplication(pool, applicationId, adminId) {
 
 // Reject Merchant Application by Admin
 export async function rejectMerchantApplication(
-  pool,
   applicationId,
   adminId,
   reason,
@@ -79,7 +78,7 @@ export async function rejectMerchantApplication(
       rejection_reason = $3
     WHERE id = $1
       AND status = 'pending'
-    RETURNING id, user_id, brand_name, status,
+    RETURNING id, user_id, primary_product_category, status,
               rejection_reason, reviewed_by, reviewed_at;
   `;
 
