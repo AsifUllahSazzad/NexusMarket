@@ -28,7 +28,6 @@ router.post(
 router.put("/store/profile", storeValidation, validate, postMerchantStore);
 
 // Get Single Merchant Store
-
-
+router.get("/store/profile", getMerchantStore);
 
 export default router;

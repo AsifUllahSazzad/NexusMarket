@@ -5,6 +5,7 @@ import {
   createMerchantApplication,
   createMerchantStore,
   findMerchantStore,
+  hasMerchantStore,
   resubmitMerchantApplication,
 } from "../models/merchantApplicationModel.js";
 import { getMerchantApplicationByUserId } from "../models/merchantApplicationModel.js";
@@ -169,18 +170,14 @@ export const resubmitMerchantApplicationController = async (req, res, next) => {
     }
 
     // 5. Call model
-    const result = await resubmitMerchantApplication(
-      userId,
-      applicationId,
-      {
-        ownerName,
-        accountType,
-        category,
-        tradeLicense,
-        phone,
-        complianceNote,
-      },
-    );
+    const result = await resubmitMerchantApplication(userId, applicationId, {
+      ownerName,
+      accountType,
+      category,
+      tradeLicense,
+      phone,
+      complianceNote,
+    });
 
     // 6. Send successful response
     return res.status(200).json({
@@ -278,17 +275,26 @@ export const postMerchantStore = async (req, res) => {
   }
 };
 
-
-
 // Get Single Merchant Store
 export const getMerchantStore = async (req, res) => {
-  try{
-     const authenticateId = req.user?.id
+  try {
+    const authenticateId = req.user?.id;
 
-     
+    const hasStore = await hasMerchantStore(authenticateId);
 
-  } catch(error) {
+    return res.status(200).json({
+      success: true,
+      hasStore,
+      message: hasStore
+        ? "Merchant store already exists."
+        : "Merchant does not have a store yet.",
+    });
+  } catch (error) {
+    console.error("Check merchant store error:", error);
 
+    return res.status(500).json({
+      success: false,
+      message: "Failed to check merchant store.",
+    });
   }
-
-}
+};

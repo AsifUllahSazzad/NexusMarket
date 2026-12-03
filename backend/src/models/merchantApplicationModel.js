@@ -283,7 +283,7 @@ export const createMerchantStore = async (merchantId, storeProfileData) => {
     postalCode,
   } = storeProfileData;
 
-  console.log(storeBanner, storeLogo)
+  console.log(storeBanner, storeLogo);
 
   const query = `
   INSERT INTO merchant_stores (
@@ -338,6 +338,19 @@ export const findMerchantStore = async (merchantId) => {
   `;
 
   const result = await pool.query(query, [merchantId]);
+
+  return result.rows[0] || null;
+};
+
+// Get Merchant Store
+export const hasMerchantStore = async (authenticateId) => {
+  const query = `
+    SELECT *
+    FROM merchant_stores
+    WHERE merchant_id = $1;
+  `;
+
+  const result = await pool.query(query, [authenticateId]);
 
   return result.rows[0] || null;
 };
