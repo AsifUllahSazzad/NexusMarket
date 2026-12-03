@@ -49,7 +49,7 @@ export const MerchantCreateStoreProfile = () => {
         },
       );
 
-      console.log(response)
+      console.log(response);
 
       if (!response.data.success) {
         throw new Error(response.message || "Store creation failed.");
@@ -107,19 +107,6 @@ export const MerchantCreateStoreProfile = () => {
             Set up your merchant store identity, contact details, and pickup
             address on NexusMarket.
           </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => navigate("merchant-dashboard")}
-            className="px-4 py-2 rounded-xl border border-outline-variant/70 bg-surface-container-lowest hover:bg-surface-container-low text-xs font-medium text-on-surface transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-base">
-              dashboard
-            </span>
-            <span>Back to Merchant Dashboard</span>
-          </button>
         </div>
       </header>
 

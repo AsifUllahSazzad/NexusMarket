@@ -7,7 +7,7 @@ export const MerchantRejected = ({ application, onResubmit }) => {
 
   const [reapplyForm, setReapplyForm] = useState({
     ownerName: application.owner_name || "",
-    storeName: application.store_name || "",
+    accountType: application.account_type || "",
     category: application.category || "",
     tradeLicense: application.trade_license || "",
     phone: application.phone || "",
@@ -52,7 +52,7 @@ export const MerchantRejected = ({ application, onResubmit }) => {
   const handleOpenReapply = () => {
     setReapplyForm({
       ownerName: application.owner_name || "",
-      storeName: application.store_name || "",
+      accountType: application.account_type || "",
       category: application.category || "",
       tradeLicense: application.trade_license || "",
       phone: application.phone || "",
@@ -73,7 +73,7 @@ export const MerchantRejected = ({ application, onResubmit }) => {
 
     const payload = {
       ownerName: reapplyForm.ownerName.trim(),
-      storeName: reapplyForm.storeName.trim(),
+      accountType: reapplyForm.accountType.trim(),
       category: reapplyForm.category,
       tradeLicense: reapplyForm.tradeLicense.trim(),
       phone: reapplyForm.phone.trim(),
@@ -89,14 +89,6 @@ export const MerchantRejected = ({ application, onResubmit }) => {
       return;
     } else if (!/^[A-Za-z\s]+$/.test(payload.ownerName.trim())) {
       setSubmitError("Owner name can only contain letters and spaces");
-      return;
-    }
-    // StoreName
-    if (!payload.storeName.trim()) {
-      setSubmitError("Store name is required");
-      return;
-    } else if (payload.storeName.trim().length < 4) {
-      setSubmitError("Store name must be at least 4 characters");
       return;
     }
 
@@ -481,42 +473,31 @@ export const MerchantRejected = ({ application, onResubmit }) => {
 
               <div>
                 <label className="block font-medium text-on-surface mb-1">
-                  Studio / Brand Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={reapplyForm.storeName}
-                  onChange={(e) =>
-                    setReapplyForm({
-                      ...reapplyForm,
-                      storeName: e.target.value,
-                    })
-                  }
-                  className="w-full h-10 px-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-on-surface mb-1">
                   Primary Product Category
                 </label>
                 <select
-                  value={reapplyForm.category}
+                  value={reapplyForm.accountType}
                   onChange={(e) => {
                     setSubmitError("");
                     setReapplyForm({
                       ...reapplyForm,
-                      category: e.target.value,
+                      accountType: e.target.value,
                     });
                   }}
                   className="w-full h-10 px-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                 >
-                  <option>Electronics &amp; Audio</option>
-                  <option>Mechanical Keyboards &amp; Tech Gear</option>
-                  <option>Curated Apparel &amp; Leather Goods</option>
-                  <option>Smart Home &amp; IoT</option>
-                  <option>Photography &amp; Optics</option>
+                  <option value="Registered Business">
+                    Registered Business / SME
+                  </option>
+                  <option value="Individual Maker">
+                    Individual Seller / Maker
+                  </option>
+                  <option value="Official Brand">
+                    Official Brand / Manufacturer
+                  </option>
+                  <option value="Authorized Distributor">
+                    Authorized Distributor
+                  </option>
                 </select>
               </div>
 

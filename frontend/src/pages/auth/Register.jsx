@@ -5,7 +5,7 @@ import { NavLink, useNavigate } from "react-router";
 const Register = ({ onNavigate = () => {} }) => {
   const [role, setRole] = useState("merchant");
   const [name, setName] = useState("");
-  const [storeName, setStoreName] = useState("");
+  const [accountType, setAccountType] = useState("Registered Business");
   const [deliveryCity, setDeliveryCity] = useState("Dhaka");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("+880 ");
@@ -66,12 +66,6 @@ const Register = ({ onNavigate = () => {} }) => {
 
     // Merchant-specific validation
     if (role === "merchant") {
-      if (!storeName.trim()) {
-        newErrors.storeName = "Store name is required";
-      } else if (storeName.trim().length < 4) {
-        newErrors.storeName = "Store name must be at least 4 characters";
-      }
-
       if (!tradeLicense.trim()) {
         newErrors.tradeLicense = "Trade license, NID, or BIN code is required";
       } else if (!/^[A-Za-z0-9]{8,20}$/.test(tradeLicense.trim())) {
@@ -114,7 +108,7 @@ const Register = ({ onNavigate = () => {} }) => {
       if (role === "merchant") {
         const response = await axios.post("/api/auth/register/merchant", {
           name,
-          storeName,
+          accountType,
           email,
           phone,
           category,
@@ -295,22 +289,27 @@ const Register = ({ onNavigate = () => {} }) => {
               {role === "merchant" ? (
                 <div>
                   <label className="block font-medium text-on-surface mb-1">
-                    Studio / Brand Name
+                    Seller Account Type
                   </label>
-                  <input
-                    key="merchant-store-name"
-                    type="text"
-                    required
-                    value={storeName}
-                    onChange={(e) => setStoreName(e.target.value)}
-                    placeholder="e.g. Apex Acoustics"
-                    className="w-full h-10 px-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                  {errors.storeName && (
-                    <p className="mt-1 pl-1 text-[11px] text-red-500">
-                      {errors.storeName}
-                    </p>
-                  )}
+                  <select
+                    key="merchant-seller-type"
+                    value={accountType}
+                    onChange={(e) => setAccountType(e.target.value)}
+                    className="w-full h-10 px-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                  >
+                    <option value="Registered Business">
+                      Registered Business / SME
+                    </option>
+                    <option value="Individual Maker">
+                      Individual Seller / Maker
+                    </option>
+                    <option value="Official Brand">
+                      Official Brand / Manufacturer
+                    </option>
+                    <option value="Authorized Distributor">
+                      Authorized Distributor
+                    </option>
+                  </select>
                 </div>
               ) : (
                 <div>
