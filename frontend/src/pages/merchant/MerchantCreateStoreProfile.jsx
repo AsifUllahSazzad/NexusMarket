@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MERCHANT_DASHBOARD_DATA } from "../../merchant/merchantData";
+import bannerImage from "../../assets/images/Banner.jpg"
+import logoImage from "../../assets/images/logo.jpg"
 
 import { MerchantStoreProfileView } from "../../components/screen/merchant/MerchantStoreProfileView";
 import { useNavigate } from "react-router";
@@ -19,8 +21,8 @@ export const MerchantCreateStoreProfile = () => {
     address: "Level 4, Suite 402, Multiplan Center, New Elephant Road",
     city: "Dhaka",
     postalCode: "1205",
-    logoUrl: "../../assets/images/logo.jpeg",
-    bannerUrl: "../../assets/images/merchant_store_banner_1794571596713.jpg",
+    logoUrl: logoImage,
+    bannerUrl: bannerImage,
   };
 
   const navigate = useNavigate();
@@ -31,6 +33,9 @@ export const MerchantCreateStoreProfile = () => {
   const handleSave = async (storeProfileData) => {
     setSavedMessage("");
     setSaveError("");
+
+    console.log("--->Store Profile:", storeProfileData);
+
     try {
       const token = localStorage.getItem("token");
 
@@ -72,6 +77,7 @@ export const MerchantCreateStoreProfile = () => {
       throw error;
     }
   };
+
 
   return (
     <div className="w-full max-w-[1280px] mx-auto px-gutter py-space-lg flex flex-col gap-6">

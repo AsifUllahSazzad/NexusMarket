@@ -19,29 +19,48 @@ export const MerchantStoreProfileView = ({
   profile,
   sampleProfile,
   mode = "update",
-  application = {},
   onSaveProfile,
   onOpenPublicStore,
 }) => {
   const isCreateMode = mode === "create";
+  const activeProfile = isCreateMode ? null : profile;
 
-  const buildInitialForm = () => {
-    if (!isCreateMode && profile) {
-      return { ...profile };
-    }
-    const customAppName =
-      application.storeName && application.storeName !== "SonicHub Official"
-        ? application.storeName
-        : "";
+  const mapStoreProfileToForm = (rawProfile) => {
+    const source = rawProfile || {};
     return {
-      ...EMPTY_STORE_FORM,
-      name: customAppName,
-      email: application.email || "",
-      phone: application.phone || "",
+      name: String(source.name ?? source.storeName ?? source.store_name ?? ""),
+      handle: String(source.handle ?? source.store_handle ?? ""),
+      tagline: String(source.tagline ?? ""),
+      description: String(source.description ?? ""),
+      email: String(source.email ?? source.contact_email ?? ""),
+      phone: String(source.phone ?? source.contact_phone ?? ""),
+      supportHours: String(source.supportHours ?? source.support_hours ?? ""),
+      address: String(source.address ?? ""),
+      city: String(source.city ?? ""),
+      postalCode: String(source.postalCode ?? source.postal_code ?? ""),
+      logoUrl: String(
+        source.logoUrl ?? source.storeLogo ?? source.logo_url ?? "",
+      ),
+      bannerUrl: String(
+        source.bannerUrl ?? source.storeBanner ?? source.banner_url ?? "",
+      ),
     };
   };
 
-  const [form, setForm] = useState(buildInitialForm);
+  const buildInitialForm = () => {
+    // Create mode ("No Store" -> Create Store): start empty with no store template data.
+    if (isCreateMode) {
+      return { ...EMPTY_STORE_FORM };
+    }
+
+    // Update mode (Dashboard -> Store Profile): load actual merchant store data.
+    return {
+      ...EMPTY_STORE_FORM,
+      ...mapStoreProfileToForm(activeProfile),
+    };
+  };
+
+  const [form, setForm] = useState(() => buildInitialForm());
   const [preSampleForm, setPreSampleForm] = useState(null);
   const [isSampleFilled, setIsSampleFilled] = useState(false);
   const [logoError, setLogoError] = useState(false);
@@ -57,7 +76,7 @@ export const MerchantStoreProfileView = ({
     setBannerError(false);
     setErrors({});
     setSubmitError("");
-  }, [mode, profile]);
+  }, [mode, activeProfile]);
 
   const updateField = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -68,7 +87,6 @@ export const MerchantStoreProfileView = ({
         return next;
       });
     }
-
     if (submitError) {
       setSubmitError("");
     }
@@ -76,52 +94,32 @@ export const MerchantStoreProfileView = ({
 
   const handleImageUpload = (e, field) => {
     const file = e.target.files?.[0];
-
     if (!file) return;
 
-    // Validate file type
     if (!file.type.startsWith("image/")) {
       setErrors((prev) => ({
         ...prev,
         [field]: "Please select a valid image.",
       }));
+      e.target.value = "";
       return;
     }
 
     const reader = new FileReader();
-
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        // Update selected image
-        setForm((prev) => ({
-          ...prev,
-          [field]: reader.result,
-        }));
-
-        // Reset image preview error
-        if (field === "logoUrl") {
-          setLogoError(false);
-        }
-
-        if (field === "bannerUrl") {
-          setBannerError(false);
-        }
-
-        // Clear corresponding validation error
+        setForm((prev) => ({ ...prev, [field]: reader.result }));
+        if (field === "logoUrl") setLogoError(false);
+        if (field === "bannerUrl") setBannerError(false);
         setErrors((prev) => {
           const next = { ...prev };
           delete next[field];
           return next;
         });
-
-        // Clear submission error
         setSubmitError("");
       }
     };
-
     reader.readAsDataURL(file);
-
-    // Allow selecting the same file again
     e.target.value = "";
   };
 
@@ -133,7 +131,7 @@ export const MerchantStoreProfileView = ({
       setIsSampleFilled(false);
     } else {
       setPreSampleForm(form);
-      setForm({ ...sampleProfile });
+      setForm({ ...EMPTY_STORE_FORM, ...mapStoreProfileToForm(sampleProfile) });
       setIsSampleFilled(true);
     }
     setLogoError(false);
@@ -142,9 +140,8 @@ export const MerchantStoreProfileView = ({
     setSubmitError("");
   };
 
-  // Validation
   const validateStoreForm = (storeProfileData) => {
-    const errors = {};
+    const nextErrors = {};
 
     const {
       storeBanner = "",
@@ -162,149 +159,150 @@ export const MerchantStoreProfileView = ({
 
     // 1. Store Banner
     if (!storeBanner) {
-      errors.bannerUrl = "Store banner is required.";
+      nextErrors.bannerUrl = "Store banner is required.";
+    } else if (bannerError) {
+      nextErrors.bannerUrl = "Could not load store banner image.";
     }
 
     // 2. Store Logo
     if (!storeLogo) {
-      errors.logoUrl = "Store logo is required.";
+      nextErrors.logoUrl = "Store logo is required.";
+    } else if (logoError) {
+      nextErrors.logoUrl = "Could not load store logo image.";
     }
 
     // 3. Store name
     if (!storeName) {
-      errors.name = "Store name is required.";
+      nextErrors.name = "Store name is required.";
     } else if (storeName.length < 4) {
-      errors.name = "Store name must be at least 4 characters.";
+      nextErrors.name = "Store name must be at least 4 characters.";
     } else if (storeName.length > 60) {
-      errors.name = "Store name cannot exceed 60 characters.";
+      nextErrors.name = "Store name cannot exceed 60 characters.";
     }
 
     // 4. Store handle
     if (!handle) {
-      errors.handle = "Store handle is required.";
+      nextErrors.handle = "Store handle is required.";
     } else if (!/^@[a-zA-Z0-9-_]{3,30}$/.test(handle)) {
-      errors.handle =
+      nextErrors.handle =
         "Handle must start with @ and contain 3-30 letters, numbers, or underscores.";
     }
 
     // 5. Tagline (optional)
     if (tagline.length > 200) {
-      errors.tagline = "Tagline cannot exceed 200 characters.";
+      nextErrors.tagline = "Tagline cannot exceed 200 characters.";
     }
 
     // 6. Description (optional)
     if (description.length > 2000) {
-      errors.description = "Description cannot exceed 2000 characters.";
+      nextErrors.description = "Description cannot exceed 2000 characters.";
     }
 
     // 7. Support email
     if (!email) {
-      errors.email = "Support email is required.";
+      nextErrors.email = "Support email is required.";
     } else if (
       email.length > 255 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     ) {
-      errors.email = "Enter a valid support email address.";
+      nextErrors.email = "Enter a valid support email address.";
     }
 
     // 8. Contact phone (Bangladesh)
     if (!phone) {
-      errors.phone = "Contact phone number is required.";
+      nextErrors.phone = "Contact phone number is required.";
     } else if (!/^(\+8801[3-9]\d{8}|01[3-9]\d{8})$/.test(phone)) {
-      errors.phone = "Enter a valid Bangladesh mobile number.";
+      nextErrors.phone = "Enter a valid Bangladesh mobile number.";
     }
 
     // 9. Address
     if (!address) {
-      errors.address = "Street address is required.";
+      nextErrors.address = "Street address is required.";
     } else if (address.length < 5) {
-      errors.address = "Address must be at least 5 characters.";
+      nextErrors.address = "Address must be at least 5 characters.";
     } else if (address.length > 250) {
-      errors.address = "Address cannot exceed 250 characters.";
+      nextErrors.address = "Address cannot exceed 250 characters.";
     }
 
     // 10. City
     if (!city) {
-      errors.city = "City is required.";
+      nextErrors.city = "City is required.";
     } else if (city.length < 2) {
-      errors.city = "City must be at least 2 characters.";
+      nextErrors.city = "City must be at least 2 characters.";
     } else if (city.length > 100) {
-      errors.city = "City cannot exceed 100 characters.";
+      nextErrors.city = "City cannot exceed 100 characters.";
     }
 
     // 11. Postal code (Bangladesh)
     if (!postalCode) {
-      errors.postalCode = "Postal code is required.";
+      nextErrors.postalCode = "Postal code is required.";
     } else if (!/^\d{4}$/.test(postalCode)) {
-      errors.postalCode = "Postal code must contain exactly 4 digits.";
+      nextErrors.postalCode = "Postal code must contain exactly 4 digits.";
     }
-    return errors;
+
+    return nextErrors;
   };
 
-  // Normalization
-  const normalizeStoreForm = (form) => {
-    let handle = form.handle?.trim() || "";
+  const normalizeStoreForm = (rawForm) => {
+    let handle = rawForm.handle?.trim() || "";
 
     if (handle && !handle.startsWith("@")) {
       handle = `@${handle}`;
     }
 
+    const normalizedPhone = (rawForm.phone || "").replace(/[\s-]/g, "").trim();
+
     return {
-      storeBanner: form.bannerUrl?.trim() || "",
-      storeLogo: form.logoUrl?.trim() || "",
-      storeName: form.name?.trim() || "",
+      storeBanner: rawForm.bannerUrl?.trim() || "",
+      storeLogo: rawForm.logoUrl?.trim() || "",
+      storeName: rawForm.name?.trim() || "",
       handle: handle.toLowerCase(),
-      tagline: form.tagline?.trim() || "",
-      description: form.description?.trim() || "",
-      email: form.email?.trim().toLowerCase() || "",
-      phone: form.phone?.trim() || "",
+      tagline: rawForm.tagline?.trim() || "",
+      description: rawForm.description?.trim() || "",
+      email: rawForm.email?.trim().toLowerCase() || "",
+      phone: normalizedPhone,
       supportHours:
-        form.supportHours?.trim() || "Sat – Thu, 9:00 AM – 8:00 PM BST",
-      address: form.address?.trim() || "",
-      city: form.city?.trim() || "",
-      postalCode: form.postalCode?.trim() || "",
+        rawForm.supportHours?.trim() || "Sat – Thu, 9:00 AM – 8:00 PM BST",
+      address: rawForm.address?.trim() || "",
+      city: rawForm.city?.trim() || "",
+      postalCode: rawForm.postalCode?.trim() || "",
     };
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     const storeProfileData = normalizeStoreForm(form);
-
-    // Validate
     const validationErrors = validateStoreForm(storeProfileData);
-
     setErrors(validationErrors);
-
     const errorCount = Object.keys(validationErrors).length;
-
     if (errorCount > 0) {
       setSubmitError(
-        `Please fix the ${errorCount} highlighted field${
-          errorCount === 1 ? "" : "s"
-        } before ${isCreateMode ? "creating" : "updating"} your store profile.`,
+        `Please fix the ${errorCount} highlighted field${errorCount === 1 ? "" : "s"} before ${isCreateMode ? "creating" : "updating"} your store profile.`,
       );
-
       return;
     }
 
     setSubmitError("");
 
     try {
-      await onSaveProfile(storeProfileData);
+      await onSaveProfile({
+        ...storeProfileData,
+        name: storeProfileData.storeName,
+        logoUrl: storeProfileData.storeLogo,
+        bannerUrl: storeProfileData.storeBanner,
+      });
     } catch (error) {
-      console.log("Errors: ", error.response?.data?.errors);
-
       setSubmitError(
-        error.response?.data?.message ||
+        error?.response?.data?.message ||
+          error?.message ||
           "Something went wrong. Please try again.",
       );
     }
   };
 
-  const displayName = form.name.trim() || "New Merchant Store";
-  const displayHandle = form.handle.trim() || "@store_handle";
-  const displayCity = form.city.trim() || "City not set";
+  const displayName = form.name?.trim() || "New Merchant Store";
+  const displayHandle = form.handle?.trim() || "@store_handle";
+  const displayCity = form.city?.trim() || "City not set";
 
   return (
     <form
@@ -350,7 +348,11 @@ export const MerchantStoreProfileView = ({
 
       {/* Store Banner & Logo Preview Card */}
       <section className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl overflow-hidden">
-        <div className="relative h-48 sm:h-56 bg-surface-container-low overflow-hidden">
+        <div
+          className={`relative h-48 sm:h-56 bg-surface-container-low overflow-hidden ${
+            errors.bannerUrl ? "ring-2 ring-inset ring-error/75" : ""
+          }`}
+        >
           {!bannerError && form.bannerUrl ? (
             <img
               src={form.bannerUrl}
@@ -371,37 +373,47 @@ export const MerchantStoreProfileView = ({
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none" />
 
-          <label className="absolute top-4 right-4 px-3 py-1.5 rounded-xl bg-surface-container-lowest/90 hover:bg-surface-container-lowest text-on-surface font-medium cursor-pointer flex items-center gap-1.5 shadow-sm transition-colors">
-            <span className="material-symbols-outlined text-sm">
-              photo_camera
-            </span>
-            <span>{form.bannerUrl ? "Change Banner" : "Upload Banner"}</span>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(e) => handleImageUpload(e, "bannerUrl")}
-              className="sr-only"
-            />
-          </label>
-
-          {errors.bannerUrl && (
-            <p
-              role="alert"
-              className="absolute top-16 right-4 flex items-center gap-1 
-    text-[11px] font-medium text-error bg-surface-container-lowest 
-    px-2 py-1 rounded-lg shadow-sm"
+          <div className="absolute top-4 right-4 z-10 flex flex-col items-end gap-1.5">
+            <label
+              className={`px-3 py-1.5 rounded-xl font-medium cursor-pointer flex items-center gap-1.5 shadow-sm transition-colors whitespace-nowrap shrink-0 border ${
+                errors.bannerUrl
+                  ? "bg-surface-container-lowest border-error text-error hover:bg-error/[0.06]"
+                  : "bg-surface-container-lowest/90 hover:bg-surface-container-lowest border-transparent text-on-surface"
+              }`}
             >
-              <span className="material-symbols-outlined text-[14px]">
-                error
+              <span className="material-symbols-outlined text-sm">
+                photo_camera
               </span>
-              {errors.bannerUrl}
-            </p>
-          )}
+              <span>{form.bannerUrl ? "Change Banner" : "Upload Banner"}</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleImageUpload(e, "bannerUrl")}
+                className="sr-only"
+              />
+            </label>
+
+            {errors.bannerUrl && (
+              <p
+                role="alert"
+                className="flex items-center gap-1 text-[11px] font-medium text-error bg-surface-container-lowest border border-error/40 px-2.5 py-1 rounded-lg shadow-sm"
+              >
+                <span className="material-symbols-outlined text-[14px] shrink-0">
+                  error
+                </span>
+                <span>{errors.bannerUrl}</span>
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="px-6 pb-6 pt-0 flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-10 relative z-10">
           <div className="flex items-end gap-4">
-            <div className="relative w-20 h-20 rounded-2xl border-4 border-surface-container-lowest bg-surface-container-low overflow-hidden shrink-0 shadow-sm">
+            <div
+              className={`relative w-20 h-20 rounded-2xl border-4 border-surface-container-lowest bg-surface-container-low overflow-hidden shrink-0 shadow-sm ${
+                errors.logoUrl ? "ring-2 ring-error" : ""
+              }`}
+            >
               {!logoError && form.logoUrl ? (
                 <img
                   src={form.logoUrl}
@@ -427,40 +439,51 @@ export const MerchantStoreProfileView = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
-            <label className="px-3.5 py-2 rounded-xl border border-outline-variant/70 hover:border-primary bg-surface-container-lowest text-xs font-medium text-on-surface hover:text-primary cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
-              <span className="material-symbols-outlined text-sm">upload</span>
-              <span>Upload Logo</span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => handleImageUpload(e, "logoUrl")}
-                className="sr-only"
-              />
-            </label>
+          <div className="flex flex-col items-start sm:items-end gap-1.5 self-start sm:self-auto">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label
+                className={`px-3.5 py-2 rounded-xl border text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                  errors.logoUrl
+                    ? "border-error bg-error/[0.04] text-error hover:bg-error/[0.08]"
+                    : "border-outline-variant/70 hover:border-primary bg-surface-container-lowest text-on-surface hover:text-primary"
+                }`}
+              >
+                <span className="material-symbols-outlined text-sm">
+                  upload
+                </span>
+                <span>{form.logoUrl ? "Change Logo" : "Upload Logo"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleImageUpload(e, "logoUrl")}
+                  className="sr-only"
+                />
+              </label>
+
+              {!isCreateMode && onOpenPublicStore && (
+                <button
+                  type="button"
+                  onClick={onOpenPublicStore}
+                  className="px-3.5 py-2 rounded-xl border border-primary/40 bg-primary/10 hover:bg-primary/15 text-xs font-semibold text-primary inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <span className="material-symbols-outlined text-sm">
+                    store
+                  </span>
+                  <span>View Public Store Page</span>
+                </button>
+              )}
+            </div>
 
             {errors.logoUrl && (
               <p
                 role="alert"
-                className="absolute top-20 right-4 flex items-center gap-1 
-    text-[11px] font-medium text-error "
+                className="flex items-center gap-1 text-[11px] font-medium text-error"
               >
-                <span className="material-symbols-outlined text-[14px]">
+                <span className="material-symbols-outlined text-[14px] shrink-0">
                   error
                 </span>
-                {errors.logoUrl}
+                <span>{errors.logoUrl}</span>
               </p>
-            )}
-
-            {!isCreateMode && onOpenPublicStore && (
-              <button
-                type="button"
-                onClick={onOpenPublicStore}
-                className="px-3.5 py-2 rounded-xl border border-primary/40 bg-primary/10 hover:bg-primary/15 text-xs font-semibold text-primary inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-              >
-                <span className="material-symbols-outlined text-sm">store</span>
-                <span>View Public Store Page</span>
-              </button>
             )}
           </div>
         </div>
@@ -546,10 +569,26 @@ export const MerchantStoreProfileView = ({
             <input
               type="text"
               value={form.tagline}
+              aria-invalid={Boolean(errors.tagline)}
               onChange={(e) => updateField("tagline", e.target.value)}
               placeholder="e.g. Direct-from-maker spatial acoustics & precision desk hardware."
-              className="w-full h-10 px-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+              className={`w-full h-10 px-3 rounded-xl text-on-surface focus:outline-none focus:ring-1 border ${
+                errors.tagline
+                  ? "bg-error/[0.04] border-error focus:ring-error"
+                  : "bg-surface-container-low border-outline-variant/60 focus:ring-primary"
+              }`}
             />
+            {errors.tagline && (
+              <p
+                role="alert"
+                className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-error"
+              >
+                <span className="material-symbols-outlined text-[14px] shrink-0">
+                  error
+                </span>
+                <span>{errors.tagline}</span>
+              </p>
+            )}
           </div>
 
           <div>
@@ -559,10 +598,26 @@ export const MerchantStoreProfileView = ({
             <textarea
               rows={4}
               value={form.description}
+              aria-invalid={Boolean(errors.description)}
               onChange={(e) => updateField("description", e.target.value)}
               placeholder="Describe your product specialty, authenticity guarantee, and warranty policy..."
-              className="w-full p-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface leading-relaxed focus:outline-none focus:ring-1 focus:ring-primary"
+              className={`w-full p-3 rounded-xl text-on-surface leading-relaxed focus:outline-none focus:ring-1 border ${
+                errors.description
+                  ? "bg-error/[0.04] border-error focus:ring-error"
+                  : "bg-surface-container-low border-outline-variant/60 focus:ring-primary"
+              }`}
             />
+            {errors.description && (
+              <p
+                role="alert"
+                className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-error"
+              >
+                <span className="material-symbols-outlined text-[14px] shrink-0">
+                  error
+                </span>
+                <span>{errors.description}</span>
+              </p>
+            )}
           </div>
         </section>
 

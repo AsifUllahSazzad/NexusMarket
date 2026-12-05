@@ -9,7 +9,7 @@ import { merchantDashboardLoader } from "../merchant/merchantDashboardLoader";
 import { MerchantNoStoreView } from "../pages/merchant/MerchantNoStoreView";
 import { MerchantCreateStoreProfile } from "../pages/merchant/MerchantCreateStoreProfile";
 
-import HelloBangladesh from "../../code";
+// import HelloBangladesh from "../../code";
 
 const router = createBrowserRouter([
   {

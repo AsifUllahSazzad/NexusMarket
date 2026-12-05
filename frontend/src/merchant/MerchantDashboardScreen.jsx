@@ -24,12 +24,14 @@ const MerchantDashboardScreen = ({
     revenueReports,
   } = MERCHANT_DASHBOARD_DATA;
 
-  // data
-  // const {profileResponseData} = useLoaderData();
+  // Data Load
+  const {profileResponse, hasStore} = useLoaderData();
 
-  // const {application} = profileResponseData
+  const merchantData = profileResponse.data?.application
 
-  // console.log(application)
+  const storeData = hasStore;
+
+console.log(storeData)
 
   const [activeNav, setActiveNav] = useState("dashboard");
   const [period, setPeriod] = useState("30d");
@@ -63,8 +65,10 @@ const MerchantDashboardScreen = ({
   });
 
   const [earnings, setEarnings] = useState(MERCHANT_DASHBOARD_DATA.earnings);
+
+  // Store Profile
   const [storeProfile, setStoreProfile] = useState(
-    MERCHANT_DASHBOARD_DATA.storeProfile,
+    storeData
   );
   const [reviews, setReviews] = useState(MERCHANT_DASHBOARD_DATA.reviews);
   const [settings, setSettings] = useState(MERCHANT_DASHBOARD_DATA.settings);
@@ -955,8 +959,8 @@ const MerchantDashboardScreen = ({
             </p>
             <div className="flex items-center gap-3 mt-2.5">
               <img
-                src={storeProfile.logoUrl}
-                alt={`${storeProfile.name} logo`}
+                src={storeProfile.store_logo}
+                alt={`${storeProfile.store_name} logo`}
                 referrerPolicy="no-referrer"
                 onError={(e) => {
                   e.currentTarget.style.display = "none";
@@ -965,7 +969,7 @@ const MerchantDashboardScreen = ({
               />
               <div className="min-w-0">
                 <h2 className="text-sm font-bold text-on-surface truncate">
-                  {storeProfile.name}
+                  {storeProfile.store_name}
                 </h2>
                 <p className="text-xs text-on-surface-variant truncate">
                   {store.tier}
@@ -1048,7 +1052,7 @@ const MerchantDashboardScreen = ({
               <div className="flex items-center gap-1.5 text-xs text-on-surface-variant mb-1">
                 <span>NexusMarket Seller</span>
                 <span aria-hidden="true">/</span>
-                <span>{storeProfile.name}</span>
+                <span>{storeProfile.store_name}</span>
                 <span aria-hidden="true">/</span>
                 <span className="text-on-surface font-medium">
                   {sectionMeta[activeNav]?.crumb}
@@ -1682,6 +1686,7 @@ const MerchantDashboardScreen = ({
           {activeNav === "profile" && (
             <MerchantStoreProfileView
               profile={storeProfile}
+              mode="update"
               onSaveProfile={handleSaveStoreProfile}
             />
           )}
