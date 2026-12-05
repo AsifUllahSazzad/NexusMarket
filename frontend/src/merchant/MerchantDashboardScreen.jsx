@@ -32,7 +32,7 @@ const MerchantDashboardScreen = ({
 
   const storeData = hasStore;
 
-  console.log(storeData);
+  // console.log(merchantData);
 
   const [activeNav, setActiveNav] = useState("dashboard");
   const [period, setPeriod] = useState("30d");
@@ -70,7 +70,7 @@ const MerchantDashboardScreen = ({
   // Store Profile
   const [storeProfile, setStoreProfile] = useState(storeData);
   const [reviews, setReviews] = useState(MERCHANT_DASHBOARD_DATA.reviews);
-  const [settings, setSettings] = useState(MERCHANT_DASHBOARD_DATA.settings);
+  const [settings, setSettings] = useState(merchantData);
   const [bannerMessage, setBannerMessage] = useState("");
 
   const baseKpis = kpisByPeriod[period];
@@ -775,7 +775,12 @@ const MerchantDashboardScreen = ({
     setBannerMessage("Public reply published to customer review.");
   };
 
+
+  // Save Merchant Settings
   const handleSaveSettings = (updatedSettings, message) => {
+
+    console.log("Updated Settings: ", updatedSettings);
+
     setSettings(updatedSettings);
     setBannerMessage(message || "Merchant settings saved.");
   };

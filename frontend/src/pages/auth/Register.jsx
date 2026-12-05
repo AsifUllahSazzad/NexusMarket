@@ -18,6 +18,21 @@ const Register = ({ onNavigate = () => {} }) => {
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
 
+  // Phone Normalization and Validation for Bangladesh numbers
+  function normalizeBDPhone(phone) {
+    // remove spaces and dashes first
+    let v = phone.replace(/[\s-]/g, "");
+
+    // remove +880 if present
+    if (v.startsWith("+880")) v = v.slice(4);
+
+    // add leading 0 if missing
+    if (!v.startsWith("0")) v = "0" + v;
+
+    // must be exactly 11 digits, 0-9 only
+    return /^\d{11}$/.test(v) ? v : null;
+  }
+
   const validateForm = () => {
     const newErrors = {};
 
@@ -41,10 +56,9 @@ const Register = ({ onNavigate = () => {} }) => {
     if (!phone.trim()) {
       newErrors.phone = "Phone number is required";
     } else {
-      const cleanPhone = phone.replace(/[\s-]/g, "");
-      const bdPhoneRegex = /^(?:01[3-9]\d{8}|\+8801[3-9]\d{8})$/;
+      const normalizedPhone = normalizeBDPhone(phone);
 
-      if (!bdPhoneRegex.test(cleanPhone)) {
+      if (!normalizedPhone) {
         newErrors.phone = "Enter a valid Bangladesh phone number";
       }
     }

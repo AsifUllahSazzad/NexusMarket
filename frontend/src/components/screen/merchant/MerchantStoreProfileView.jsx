@@ -140,6 +140,21 @@ export const MerchantStoreProfileView = ({
     setSubmitError("");
   };
 
+  // Normalize Bangladesh phone number to 11 digits starting with 0
+  function normalizeBDPhone(phone) {
+    // remove spaces and dashes first
+    let v = phone.replace(/[\s-]/g, "");
+
+    // remove +880 if present
+    if (v.startsWith("+880")) v = v.slice(4);
+
+    // add leading 0 if missing
+    if (!v.startsWith("0")) v = "0" + v;
+
+    // must be exactly 11 digits, 0-9 only
+    return /^\d{11}$/.test(v) ? v : null;
+  }
+
   const validateStoreForm = (storeProfileData) => {
     const nextErrors = {};
 
@@ -209,12 +224,15 @@ export const MerchantStoreProfileView = ({
     }
 
     // 8. Contact phone (Bangladesh)
-    if (!phone) {
-      nextErrors.phone = "Contact phone number is required.";
-    } else if (!/^(\+8801[3-9]\d{8}|01[3-9]\d{8})$/.test(phone)) {
-      nextErrors.phone = "Enter a valid Bangladesh mobile number.";
-    }
+    if (!phone.trim()) {
+      nextErrors.phone = "Phone number is required";
+    } else {
+      const normalizedPhone = normalizeBDPhone(phone);
 
+      if (!normalizedPhone) {
+        nextErrors.phone = "Enter a valid Bangladesh phone number";
+      }
+    }
     // 9. Address
     if (!address) {
       nextErrors.address = "Street address is required.";
