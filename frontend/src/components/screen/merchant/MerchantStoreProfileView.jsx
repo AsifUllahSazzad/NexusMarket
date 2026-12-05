@@ -39,10 +39,10 @@ export const MerchantStoreProfileView = ({
       city: String(source.city ?? ""),
       postalCode: String(source.postalCode ?? source.postal_code ?? ""),
       logoUrl: String(
-        source.logoUrl ?? source.storeLogo ?? source.logo_url ?? "",
+        source.logoUrl ?? source.storeLogo ?? source.store_logo ?? "",
       ),
       bannerUrl: String(
-        source.bannerUrl ?? source.storeBanner ?? source.banner_url ?? "",
+        source.bannerUrl ?? source.storeBanner ?? source.store_banner ?? "",
       ),
     };
   };

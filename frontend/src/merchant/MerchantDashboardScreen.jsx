@@ -9,6 +9,7 @@ import { MerchantStoreProfileView } from "../components/screen/merchant/Merchant
 import { MerchantReviewsView } from "../components/screen/merchant/MerchantReviewsView";
 import { MerchantSettingsView } from "../components/screen/merchant/MerchantSettingsView";
 import { useLoaderData } from "react-router";
+import { storeProfileTemplateData } from "../components/tample-data/TampleData";
 
 const MerchantDashboardScreen = ({
   onNavigate = () => {},
@@ -25,13 +26,13 @@ const MerchantDashboardScreen = ({
   } = MERCHANT_DASHBOARD_DATA;
 
   // Data Load
-  const {profileResponse, hasStore} = useLoaderData();
+  const { profileResponse, hasStore } = useLoaderData();
 
-  const merchantData = profileResponse.data?.application
+  const merchantData = profileResponse.data?.application;
 
   const storeData = hasStore;
 
-console.log(storeData)
+  console.log(storeData);
 
   const [activeNav, setActiveNav] = useState("dashboard");
   const [period, setPeriod] = useState("30d");
@@ -67,9 +68,7 @@ console.log(storeData)
   const [earnings, setEarnings] = useState(MERCHANT_DASHBOARD_DATA.earnings);
 
   // Store Profile
-  const [storeProfile, setStoreProfile] = useState(
-    storeData
-  );
+  const [storeProfile, setStoreProfile] = useState(storeData);
   const [reviews, setReviews] = useState(MERCHANT_DASHBOARD_DATA.reviews);
   const [settings, setSettings] = useState(MERCHANT_DASHBOARD_DATA.settings);
   const [bannerMessage, setBannerMessage] = useState("");
@@ -1686,6 +1685,7 @@ console.log(storeData)
           {activeNav === "profile" && (
             <MerchantStoreProfileView
               profile={storeProfile}
+              sampleProfile={storeProfileTemplateData}
               mode="update"
               onSaveProfile={handleSaveStoreProfile}
             />
