@@ -93,6 +93,7 @@ export const getMerchantApplicationByUserId = async (userId) => {
       u.full_name AS owner_name,
       u.email,
       u.mobile_phone AS phone,
+      u.role AS role,
       u.created_at AS registered_at,
 
       ma.seller_account_type AS account_type,
@@ -233,6 +234,7 @@ export const resubmitMerchantApplication = async (
           ma.id AS application_id,
           ma.user_id,
           u.full_name AS owner_name,
+          u.role AS role,
           ma.seller_account_type AS account_type,
           ma.primary_product_category AS category,
           ma.trade_license_code AS trade_license,
