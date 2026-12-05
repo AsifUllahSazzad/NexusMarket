@@ -24,12 +24,18 @@ const buyerRegistrationValidation = [
   body("phone")
     .trim()
     .notEmpty()
-    .withMessage("Phone number is required")
-    .isLength({ min: 7, max: 16 })
-    .withMessage("Enter a valid mobile phone number.")
-    .customSanitizer((value) => value.replace(/[\s-]/g, ""))
-    .matches(/^(?:01[3-9]\d{8}|\+8801[3-9]\d{8})$/)
-    .withMessage("Enter a valid Bangladesh phone number"),
+    .withMessage("Contact phone number is required.")
+    .bail()
+    .customSanitizer((value) => {
+      let v = String(value).replace(/[\s-]/g, ""); // remove spaces and dashes
+
+      if (v.startsWith("+880")) v = v.slice(4); // remove +880 if present
+      if (!v.startsWith("0")) v = "0" + v; // add leading 0 if missing
+
+      return v;
+    })
+    .matches(/^\d{11}$/)
+    .withMessage("Enter a valid Bangladesh mobile number."),
 
   body("password")
     .notEmpty()

@@ -231,30 +231,18 @@ SELECT * FROM merchant_stores;
 SELECT to_regclass('public.products');
 
 
+-- Delete all data from the tables
+DELETE FROM users;
+DELETE FROM merchant_applications;
+DELETE FROM merchant_application_submissions;
+DELETE FROM buyer_profiles;
+DELETE FROM products;
 DELETE FROM merchant_stores;
 
+-- Drop the tables
+DROP TABLE users CASCADE;
+DROP TABLE merchant_applications CASCADE;
 DROP TABLE merchant_application_submissions CASCADE;
-
-
--- DROP TABLE products;
-
---   DROP DATABASE nexusmarketdb WITH (FORCE);
-
--- CREATE DATABASE nexusmarketdb;
-
-
-SELECT EXISTS (
-        SELECT 1
-        FROM merchant_applications
-        WHERE user_id = $1
-          AND status = 'approved'
-      ) AS is_approved;
-
-
-
-SELECT id, password_hash, role
-FROM users
-WHERE email = 'asif@gmail.com' AND role = 'merchant';
-
-SELECT to_regclass('public.products');
-
+DROP TABLE buyer_profiles CASCADE;
+DROP TABLE products CASCADE;
+DROP TABLE merchant_stores CASCADE;
