@@ -231,7 +231,7 @@ SELECT * FROM merchant_stores;
 SELECT to_regclass('public.products');
 
 
-DELETE FROM buyer_profiles;
+DELETE FROM merchant_stores;
 
 DROP TABLE merchant_application_submissions CASCADE;
 

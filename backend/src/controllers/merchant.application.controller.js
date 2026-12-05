@@ -207,8 +207,8 @@ export const postMerchantStore = async (req, res) => {
 
     // Normalize request data
     const storeProfileData = {
-      storeBanner: req.body.bannerUrl?.trim() || "",
-      storeLogo: req.body.logoUrl?.trim() || "",
+      storeBanner: req.body.storeBanner?.trim() || "",
+      storeLogo: req.body.storeLogo?.trim() || "",
       storeName: req.body.storeName?.trim() || "",
       handle: req.body.handle?.trim() || req.body.handle?.toLowerCase() || "",
       tagline: req.body.tagline?.trim() || "",
@@ -232,12 +232,8 @@ export const postMerchantStore = async (req, res) => {
       });
     }
 
-    console.log("Before");
-
     // Create merchant store
     const newStore = await createMerchantStore(merchantId, storeProfileData);
-
-    console.log("After");
 
     // Send response
     return res.status(201).json({
