@@ -342,3 +342,6 @@ export const updateUserProfile = async (req, res) => {
     });
   }
 };
+
+
+// Update user password
