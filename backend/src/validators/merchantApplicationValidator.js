@@ -90,3 +90,30 @@ export const updateProfileValidation = [
     .matches(/^\d{11}$/)
     .withMessage("Enter a valid Bangladesh mobile number."),
 ];
+
+// Update Password Validator
+export const updatePasswordValidation = [
+  body("currentPassword")
+    .notEmpty()
+    .withMessage("Current password is required."),
+
+  body("newPassword")
+    .notEmpty()
+    .withMessage("New password is required.")
+    .isLength({ min: 8 })
+    .withMessage("Password must be at least 8 characters")
+    .matches(/[A-Z]/)
+    .withMessage("Password must contain at least one uppercase letter")
+    .matches(/[a-z]/)
+    .withMessage("Password must contain at least one lowercase letter")
+    .matches(/[0-9]/)
+    .withMessage("Password must contain at least one number")
+    .custom((value, { req }) => value !== req.body.currentPassword)
+    .withMessage("New password must be different from current password"),
+
+  body("confirmPassword")
+    .notEmpty()
+    .withMessage("Please confirm your new password.")
+    .custom((value, { req }) => value === req.body.newPassword)
+    .withMessage("Passwords do not match"),
+];

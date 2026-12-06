@@ -5,9 +5,11 @@ import {
   createMerchantApplication,
   createMerchantStore,
   findMerchantStore,
+  findUserPasswordById,
   hasMerchantStore,
   resubmitMerchantApplication,
   updateProfileModel,
+  updateUserPassword,
 } from "../models/merchantApplicationModel.js";
 import { getMerchantApplicationByUserId } from "../models/merchantApplicationModel.js";
 
@@ -343,5 +345,84 @@ export const updateUserProfile = async (req, res) => {
   }
 };
 
-
 // Update user password
+export const updateMerchantPassword = async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    /*
+    currentPassword: 'Sazzad1',
+  newPassword: 'Sazzad123',
+  confirmPassword: 'Sazzad123'
+    */
+
+    const { currentPassword, newPassword } = req.body;
+
+    // Find user's existing password hash
+    const user = await findUserPasswordById(userId);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    // Verify current password
+    const isPasswordValid = await bcrypt.compare(
+      currentPassword,
+      user.password_hash,
+    );
+
+    if (!isPasswordValid) {
+      return res.status(401).json({
+        success: false,
+        message: "Current password is incorrect.",
+      });
+    }
+
+    // Prevent using the same password again
+    const isSamePassword = await bcrypt.compare(
+      newPassword,
+      user.password_hash,
+    );
+
+    if (isSamePassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be different from current password.",
+      });
+    }
+
+    // Hash new password
+    const saltRounds = 12;
+
+    const newPasswordHash = await bcrypt.hash(newPassword, saltRounds);
+
+    // Update database
+    const updatedUser = await updateUserPassword(userId, newPasswordHash);
+
+    if (!updatedUser) {
+      return res.status(500).json({
+        success: false,
+        message: "Failed to update password.",
+      });
+    }
+
+    // Send response
+    return res.status(200).json({
+      success: true,
+      message: "Password updated successfully.",
+      data: {
+        passwordChangedAt: updatedUser.password_changed_at,
+      },
+    });
+  } catch (error) {
+    console.error("Update merchant password error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error.",
+    });
+  }
+};

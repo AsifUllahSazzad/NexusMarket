@@ -376,3 +376,32 @@ export const updateProfileModel = async (userId, owner_name, phone) => {
 
   return result.rows[0];
 };
+
+// Get current user's password hash
+export const findUserPasswordById = async (userId) => {
+  const query = `
+     SELECT password_hash
+    FROM users
+    WHERE id = $1;
+  `;
+
+  const { rows } = await pool.query(query, [userId]);
+
+  return rows[0] || null;
+};
+
+// Update user's password
+export const updateUserPassword = async (userId, passwordHash) => {
+  const query = `
+  UPDATE users
+    SET
+      password_hash = $1,
+      password_changed_at = NOW()
+    WHERE id = $2
+    RETURNING password_changed_at;
+  `;
+
+  const { rows } = await pool.query(query, [passwordHash, userId]);
+
+  return rows[0] || null;
+};

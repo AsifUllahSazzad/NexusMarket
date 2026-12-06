@@ -13,6 +13,10 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Password changed timestamp for security purposes
+ALTER TABLE users
+ADD COLUMN password_changed_at TIMESTAMPTZ;
+
 -- Create buyer_profiles table
 CREATE TABLE IF NOT EXISTS buyer_profiles (
     user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -152,6 +156,7 @@ CREATE TABLE IF NOT EXISTS merchant_stores (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
 
 
 -- Index for merchant store lookup
