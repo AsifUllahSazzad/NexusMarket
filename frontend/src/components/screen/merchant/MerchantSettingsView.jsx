@@ -130,18 +130,21 @@ export const MerchantSettingsView = ({ settings, onSaveSettings }) => {
 
   // Phone Normalization and Validation for Bangladesh numbers
   function normalizeBDPhone(phone) {
-    // remove spaces and dashes first
-    let v = phone.replace(/[\s-]/g, "");
+    // remove spaces, dashes, parentheses
+    let v = String(phone).replace(/[\s\-()]/g, "");
 
-    // remove +880 if present
+    // strip country code: +880 or 880
     if (v.startsWith("+880")) v = v.slice(4);
+    else if (v.startsWith("880")) v = v.slice(3);
 
     // add leading 0 if missing
     if (!v.startsWith("0")) v = "0" + v;
 
-    // must be exactly 11 digits, 0-9 only
-    return /^\d{11}$/.test(v) ? v : null;
+    // valid BD mobile: 01 + [3-9] + 8 digits = 11 digits
+    return /^01[3-9]\d{8}$/.test(v) ? v : null;
   }
+
+  // Validate and save personal information
   const handleSavePersonal = (e) => {
     e.preventDefault();
     const nextErrors = {};
@@ -149,17 +152,20 @@ export const MerchantSettingsView = ({ settings, onSaveSettings }) => {
     console.log(personal.ownerName);
 
     // Name
-    if (!personal.ownerName.trim() || personal.ownerName.trim().length < 4) {
-      nextErrors.ownerName = "Enter your full name (at least 4 characters).";
-    } else if (!/^[A-Za-z\s]+$/.test(personal.ownerName.trim())) {
-      nextErrors.ownerName = "Name can only contain letters and spaces";
+    const name = personal.ownerName.trim();
+    if (name) {
+      if (name.length < 4) {
+        nextErrors.ownerName = "Enter your full name (at least 4 characters).";
+      } else if (!/^[A-Za-z\s]+$/.test(name)) {
+        nextErrors.ownerName = "Name can only contain letters and spaces";
+      }
     }
 
     // Phone
-    if (!personal.phone.trim()) {
-      nextErrors.phone = "Phone number is required";
-    } else {
-      const normalizedPhone = normalizeBDPhone(personal.phone);
+    const cleanPhone = personal.phone.trim();
+    if (cleanPhone) {
+      const normalizedPhone = normalizeBDPhone(cleanPhone);
+
 
       if (!normalizedPhone) {
         nextErrors.phone = "Enter a valid Bangladesh phone number";
@@ -179,6 +185,7 @@ export const MerchantSettingsView = ({ settings, onSaveSettings }) => {
     onSaveSettings(cleanedPersonal, "Personal information updated.");
   };
 
+  // Validate and save password change
   const handlePasswordSubmit = (e) => {
     e.preventDefault();
     if (!passwords.current.trim()) {

@@ -786,12 +786,23 @@ const MerchantDashboardScreen = ({
         throw new Error("Authentication required. Please log in again.");
       }
 
+      const payload = {
+        ...(updatedSettings.owner_name?.trim() && {
+          owner_name: updatedSettings.owner_name.trim(),
+        }),
+        ...(updatedSettings.phone?.trim() && {
+          phone: updatedSettings.phone.trim(),
+        }),
+      };
+
+      if (Object.keys(payload).length === 0) {
+        setBannerMessage("No changes to update.");
+        return;
+      }
+
       const response = await axios.patch(
         "http://localhost:3000/api/merchant/profile",
-        {
-          owner_name: updatedSettings.owner_name,
-          phone: updatedSettings.phone,
-        },
+        payload,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -811,7 +822,9 @@ const MerchantDashboardScreen = ({
       console.error("Save settings error:", error);
 
       setBannerMessage(
-        error.response?.data?.message || "Failed to save merchant settings.",
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to save merchant settings.",
       );
     }
   };
