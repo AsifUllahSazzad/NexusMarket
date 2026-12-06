@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 
-export const MerchantSettingsView = ({ settings, onSaveSettings }) => {
+export const MerchantSettingsView = ({ settings, onSaveSettings, onSavePassword }) => {
   const [activeTab, setActiveTab] = useState("all");
 
   // console.log("MerchantSettingsView: ", settings);
@@ -166,7 +166,6 @@ export const MerchantSettingsView = ({ settings, onSaveSettings }) => {
     if (cleanPhone) {
       const normalizedPhone = normalizeBDPhone(cleanPhone);
 
-
       if (!normalizedPhone) {
         nextErrors.phone = "Enter a valid Bangladesh phone number";
       }
@@ -186,31 +185,61 @@ export const MerchantSettingsView = ({ settings, onSaveSettings }) => {
   };
 
   // Validate and save password change
-  const handlePasswordSubmit = (e) => {
+  const handlePasswordSubmit = async (e) => {
     e.preventDefault();
+
     if (!passwords.current.trim()) {
-      setPasswordError("Enter your current password to verify this change.");
+      setPasswordError("Enter your current password.");
       return;
     }
+
     if (passwords.next.length < 8) {
-      setPasswordError("New password must be at least 8 characters long.");
+      setPasswordError("Password must be at least 8 characters.");
       return;
     }
+
+    if (
+      !/[A-Z]/.test(passwords.next) ||
+      !/[a-z]/.test(passwords.next) ||
+      !/[0-9]/.test(passwords.next)
+    ) {
+      setPasswordError(
+        "Password must contain uppercase, lowercase and a number.",
+      );
+      return;
+    }
+
     if (passwords.next !== passwords.confirm) {
-      setPasswordError("New password and confirmation do not match.");
+      setPasswordError("New passwords do not match.");
       return;
     }
-    setPasswordError("");
-    const updatedSecurity = {
-      ...security,
-      lastPasswordUpdate: "Just now",
-    };
-    setSecurity(updatedSecurity);
-    onSaveSettings(
-      { ...settings, ...personal, notifications, security: updatedSecurity },
-      "Merchant account password updated.",
-    );
-    setPasswords({ current: "", next: "", confirm: "" });
+
+    try {
+      setPasswordError("");
+
+      const result = await onSavePassword({
+        currentPassword: passwords.current,
+        newPassword: passwords.next,
+        confirmPassword: passwords.confirm,
+      });
+
+      setSecurity((prev) => ({
+        ...prev,
+        lastPasswordUpdate: result.passwordChangedAt,
+      }));
+
+      setPasswords({
+        current: "",
+        next: "",
+        confirm: "",
+      });
+    } catch (error) {
+      setPasswordError(
+        error.response?.data?.message ||
+          error.message ||
+          "Unable to update password.",
+      );
+    }
   };
 
   const handleToggleNotification = (key) => {

@@ -775,7 +775,7 @@ const MerchantDashboardScreen = ({
     setBannerMessage("Public reply published to customer review.");
   };
 
-  // Save Merchant Settings
+  // Save Merchant Profile Settings
   const handleSaveSettings = async (updatedSettings, message) => {
     console.log(updatedSettings, message);
 
@@ -826,6 +826,55 @@ const MerchantDashboardScreen = ({
           error.message ||
           "Failed to save merchant settings.",
       );
+    }
+  };
+
+  // Update Merchant Password
+  const handleSavePassword = async (passwordData) => {
+    try {
+      const token = localStorage.getItem("token");
+
+      if (!token) {
+        throw new Error("Authentication required. Please log in again.");
+      }
+
+      const response = await axios.patch(
+        "http://localhost:3000/api/merchant/profile/password",
+        {
+          currentPassword: passwordData.currentPassword,
+          newPassword: passwordData.newPassword,
+          confirmPassword: passwordData.confirmPassword,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      if (!response.data.success) {
+        throw new Error(response.data.message || "Failed to update password.");
+      }
+
+      // Update last password change timestamp
+      const passwordChangedAt = response.data.data.passwordChangedAt;
+
+      setSettings((prev) => ({
+        ...prev,
+        password_changed_at: passwordChangedAt,
+      }));
+
+      setBannerMessage("Password updated successfully.");
+
+      // Return timestamp to MerchantSettingsView
+      return {
+        passwordChangedAt,
+      };
+    } catch (error) {
+      console.error("Password update error:", error.response?.data || error);
+
+      // Preserve the original Axios error for the child component
+      throw error;
     }
   };
 
@@ -1753,7 +1802,8 @@ const MerchantDashboardScreen = ({
             <MerchantSettingsView
               settings={settings}
               onSaveSettings={handleSaveSettings}
-              onNotify={(msg) => setBannerMessage(msg)}
+              onSavePassword={handleSavePassword}
+              // onNotify={(msg) => setBannerMessage(msg)}
             />
           )}
         </main>
