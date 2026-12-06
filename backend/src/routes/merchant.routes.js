@@ -7,9 +7,11 @@ import {
   getMyMerchantApplication,
   postMerchantStore,
   resubmitMerchantApplicationController,
+  updateUserProfile,
 } from "../controllers/merchant.application.controller.js";
 import { storeValidation } from "../validators/storeProfileValidator.js";
 import { validate } from "../middleware/validate.middleware.js";
+import { updateProfileValidation } from "../validators/merchantApplicationValidator.js";
 
 const router = Router();
 
@@ -30,5 +32,8 @@ router.put("/store/profile", storeValidation, validate, postMerchantStore);
 
 // Get Single Merchant Store
 router.get("/store/profile", getMerchantStore);
+
+// Update name and/or phone number
+router.patch("/profile", updateProfileValidation, validate, updateUserProfile)
 
 export default router;

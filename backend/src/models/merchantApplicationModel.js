@@ -356,3 +356,23 @@ export const hasMerchantStore = async (merchantId) => {
 
   return result.rows[0] || null;
 };
+
+// Updated user model
+export const updateProfileModel = async (userId, owner_name, phone) => {
+  const query = `
+  UPDATE users
+    SET
+      full_name = COALESCE($1, full_name),
+      mobile_phone = COALESCE($2, mobile_phone)
+    WHERE id = $3
+    RETURNING id, full_name, mobile_phone, email;
+  `;
+
+  const result = await pool.query(query, [
+    owner_name ?? null,
+    phone ?? null,
+    userId,
+  ]);
+
+  return result.rows[0];
+};

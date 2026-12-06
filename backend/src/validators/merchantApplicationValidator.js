@@ -1,5 +1,6 @@
-import { body, validationResult } from "express-validator";
+import { body } from "express-validator";
 
+// Register Validator
 export const merchantApplicationValidator = [
   body("name")
     .trim()
@@ -63,19 +64,29 @@ export const merchantApplicationValidator = [
     .withMessage("You must accept the merchant agreement."),
 ];
 
-export const validateMerchantApplication = (req, res, next) => {
-  const errors = validationResult(req);
+// Merchant Profile Updated Validator
+export const updateProfileValidation = [
+  body("owner_name")
+    .optional()
+    .isString()
+    .withMessage("Name must be a string.")
+    .trim()
+    .isLength({ min: 4 })
+    .withMessage("Name must be at least 4 characters.")
+    .matches(/^[A-Za-z\s]+$/)
+    .withMessage("Name can only contain letters and spaces."),
 
-  if (!errors.isEmpty()) {
-    return res.status(400).json({
-      success: false,
-      message: "Validation failed.",
-      errors: errors.array().map((error) => ({
-        field: error.path,
-        message: error.msg,
-      })),
-    });
-  }
+  body("phone")
+    .optional()
+    .trim()
+    .customSanitizer((value) => {
+      let v = String(value).replace(/[\s-]/g, ""); // remove spaces and dashes
 
-  next();
-};
+      if (v.startsWith("+880")) v = v.slice(4); // remove +880 if present
+      if (!v.startsWith("0")) v = "0" + v; // add leading 0 if missing
+
+      return v;
+    })
+    .matches(/^\d{11}$/)
+    .withMessage("Enter a valid Bangladesh mobile number."),
+];

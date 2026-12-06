@@ -7,6 +7,7 @@ import {
   findMerchantStore,
   hasMerchantStore,
   resubmitMerchantApplication,
+  updateProfileModel,
 } from "../models/merchantApplicationModel.js";
 import { getMerchantApplicationByUserId } from "../models/merchantApplicationModel.js";
 
@@ -300,6 +301,44 @@ export const getMerchantStore = async (req, res) => {
       success: false,
       message:
         "An unexpected error occurred while checking the merchant store.",
+    });
+  }
+};
+
+// Update user profile (name or phone)
+export const updateUserProfile = async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const { owner_name, phone } = req.body;
+
+    if (owner_name === undefined && phone === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide at least one field to update.",
+      });
+    }
+
+    const updatedUser = await updateProfileModel(userId, owner_name, phone);
+
+    if (!updatedUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile updated successfully.",
+      user: updatedUser,
+    });
+  } catch (error) {
+    console.error("Update profile error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update profile.",
     });
   }
 };
