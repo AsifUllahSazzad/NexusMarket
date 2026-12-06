@@ -829,6 +829,28 @@ const MerchantDashboardScreen = ({
     }
   };
 
+  // Timezone conversion for last password change
+  const formatBDDateTime = (date) => {
+    const d = new Date(date);
+
+    const datePart = d
+      .toLocaleDateString("en-GB", {
+        timeZone: "Asia/Dhaka",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      })
+      .replace(/\//g, "-");
+
+    const timePart = d.toLocaleTimeString("en-US", {
+      timeZone: "Asia/Dhaka",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+
+    return `${datePart}(${timePart})`;
+  };
   // Update Merchant Password
   const handleSavePassword = async (passwordData) => {
     try {
@@ -857,7 +879,9 @@ const MerchantDashboardScreen = ({
       }
 
       // Update last password change timestamp
-      const passwordChangedAt = response.data.data.passwordChangedAt;
+      let passwordChangedAt = response.data.data.passwordChangedAt;
+
+      passwordChangedAt = formatBDDateTime(passwordChangedAt);
 
       setSettings((prev) => ({
         ...prev,

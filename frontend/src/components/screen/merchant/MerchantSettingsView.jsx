@@ -1,6 +1,10 @@
 import { useState, useMemo, useEffect } from "react";
 
-export const MerchantSettingsView = ({ settings, onSaveSettings, onSavePassword }) => {
+export const MerchantSettingsView = ({
+  settings,
+  onSaveSettings,
+  onSavePassword,
+}) => {
   const [activeTab, setActiveTab] = useState("all");
 
   // console.log("MerchantSettingsView: ", settings);
@@ -235,7 +239,8 @@ export const MerchantSettingsView = ({ settings, onSaveSettings, onSavePassword 
       });
     } catch (error) {
       setPasswordError(
-        error.response?.data?.message ||
+        error.response?.data?.errors?.[0]?.message ||
+          error.response?.data?.message ||
           error.message ||
           "Unable to update password.",
       );
