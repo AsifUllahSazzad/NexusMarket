@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 
 export const MerchantSettingsView = ({ settings, onSaveSettings }) => {
   const [activeTab, setActiveTab] = useState("all");
@@ -14,6 +14,7 @@ export const MerchantSettingsView = ({ settings, onSaveSettings }) => {
     email: settings.email || "",
     phone: settings.phone || "",
   });
+
   const [personalErrors, setPersonalErrors] = useState({});
 
   const [notifications, setNotifications] = useState({
@@ -32,6 +33,17 @@ export const MerchantSettingsView = ({ settings, onSaveSettings }) => {
   const isPersonalDirty =
     personal.ownerName.trim() !== (settings.owner_name || "").trim() ||
     personal.phone.trim() !== (settings.phone || "").trim();
+
+  useEffect(() => {
+    setPersonal({
+      ownerName: settings.owner_name || "",
+      role: settings.role
+        ? settings.role.charAt(0).toUpperCase() + settings.role.slice(1)
+        : "",
+      email: settings.email || "",
+      phone: settings.phone || "",
+    });
+  }, [settings.owner_name, settings.role, settings.email, settings.phone]);
 
   const passwordChecks = useMemo(() => {
     const val = passwords.next;
@@ -116,36 +128,55 @@ export const MerchantSettingsView = ({ settings, onSaveSettings }) => {
     setPersonalErrors({});
   };
 
+  // Phone Normalization and Validation for Bangladesh numbers
+  function normalizeBDPhone(phone) {
+    // remove spaces and dashes first
+    let v = phone.replace(/[\s-]/g, "");
+
+    // remove +880 if present
+    if (v.startsWith("+880")) v = v.slice(4);
+
+    // add leading 0 if missing
+    if (!v.startsWith("0")) v = "0" + v;
+
+    // must be exactly 11 digits, 0-9 only
+    return /^\d{11}$/.test(v) ? v : null;
+  }
   const handleSavePersonal = (e) => {
     e.preventDefault();
     const nextErrors = {};
-    if (!personal.ownerName.trim() || personal.ownerName.trim().length < 2) {
-      nextErrors.ownerName = "Enter your full name (at least 2 characters).";
+
+    console.log(personal.ownerName);
+
+    // Name
+    if (!personal.ownerName.trim() || personal.ownerName.trim().length < 4) {
+      nextErrors.ownerName = "Enter your full name (at least 4 characters).";
+    } else if (!/^[A-Za-z\s]+$/.test(personal.ownerName.trim())) {
+      nextErrors.ownerName = "Name can only contain letters and spaces";
     }
-    const cleanPhone = personal.phone.replace(/[\s-]/g, "").trim();
-    if (!cleanPhone || cleanPhone.length < 8) {
-      nextErrors.phone = "Enter a valid mobile phone number.";
+
+    // Phone
+    if (!personal.phone.trim()) {
+      nextErrors.phone = "Phone number is required";
+    } else {
+      const normalizedPhone = normalizeBDPhone(personal.phone);
+
+      if (!normalizedPhone) {
+        nextErrors.phone = "Enter a valid Bangladesh phone number";
+      }
     }
 
     setPersonalErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
     const cleanedPersonal = {
-      ownerName: personal.ownerName.trim(),
+      owner_name: personal.ownerName.trim(),
       role: roleType || personal.role,
       email: settings.email || personal.email,
       phone: personal.phone.trim(),
     };
-    setPersonal(cleanedPersonal);
-    onSaveSettings(
-      {
-        ...settings,
-        ...cleanedPersonal,
-        notifications,
-        security,
-      },
-      "Personal information updated.",
-    );
+
+    onSaveSettings(cleanedPersonal, "Personal information updated.");
   };
 
   const handlePasswordSubmit = (e) => {

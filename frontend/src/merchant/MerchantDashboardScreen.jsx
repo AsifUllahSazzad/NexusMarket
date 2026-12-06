@@ -775,14 +775,45 @@ const MerchantDashboardScreen = ({
     setBannerMessage("Public reply published to customer review.");
   };
 
-
   // Save Merchant Settings
-  const handleSaveSettings = (updatedSettings, message) => {
+  const handleSaveSettings = async (updatedSettings, message) => {
+    console.log(updatedSettings, message);
 
-    console.log("Updated Settings: ", updatedSettings);
+    try {
+      const token = localStorage.getItem("token");
 
-    setSettings(updatedSettings);
-    setBannerMessage(message || "Merchant settings saved.");
+      if (!token) {
+        throw new Error("Authentication required. Please log in again.");
+      }
+
+      const response = await axios.patch(
+        "http://localhost:3000/api/merchant/profile",
+        {
+          owner_name: updatedSettings.owner_name,
+          phone: updatedSettings.phone,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      if (response.data.success) {
+        setSettings((prev) => ({
+          ...prev,
+          ...response.data.data,
+        }));
+
+        setBannerMessage(message || "Merchant settings saved successfully.");
+      }
+    } catch (error) {
+      console.error("Save settings error:", error);
+
+      setBannerMessage(
+        error.response?.data?.message || "Failed to save merchant settings.",
+      );
+    }
   };
 
   const handleExportCsv = () => {
