@@ -1,529 +1,844 @@
+import { useState, useMemo, useEffect } from "react";
+import { useNavigate } from "react-router";
 import axios from "axios";
-import { useState } from "react";
-import { NavLink, useNavigate } from "react-router";
 
-const Register = ({ onNavigate = () => {} }) => {
-  const [role, setRole] = useState("merchant");
-  const [name, setName] = useState("");
-  const [accountType, setAccountType] = useState("Registered Business");
-  const [deliveryCity, setDeliveryCity] = useState("Dhaka");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("+880 ");
-  const [category, setCategory] = useState("Electronics & Audio");
-  const [tradeLicense, setTradeLicense] = useState("");
-  const [password, setPassword] = useState("");
-  const [agreed, setAgreed] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [errors, setErrors] = useState({});
-  const [showPassword, setShowPassword] = useState(false);
-
-  // Phone Normalization and Validation for Bangladesh numbers
-  function normalizeBDPhone(phone) {
-    // remove spaces and dashes first
-    let v = phone.replace(/[\s-]/g, "");
-
-    // remove +880 if present
-    if (v.startsWith("+880")) v = v.slice(4);
-
-    // add leading 0 if missing
-    if (!v.startsWith("0")) v = "0" + v;
-
-    // must be exactly 11 digits, 0-9 only
-    return /^\d{11}$/.test(v) ? v : null;
-  }
-
-  const validateForm = () => {
-    const newErrors = {};
-
-    // Name
-    if (!name.trim()) {
-      newErrors.name = "Full name is required";
-    } else if (name.trim().length < 4) {
-      newErrors.name = "Name must be at least 4 characters";
-    } else if (!/^[A-Za-z\s]+$/.test(name.trim())) {
-      newErrors.name = "Name can only contain letters and spaces";
-    }
-
-    // Email
-    if (!email.trim()) {
-      newErrors.email = "Email is required";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      newErrors.email = "Please enter a valid email address";
-    }
-
-    // Phone
-    if (!phone.trim()) {
-      newErrors.phone = "Phone number is required";
-    } else {
-      const normalizedPhone = normalizeBDPhone(phone);
-
-      if (!normalizedPhone) {
-        newErrors.phone = "Enter a valid Bangladesh phone number";
-      }
-    }
-
-    // Password
-    if (!password) {
-      newErrors.password = "Password is required";
-    } else if (password.length < 8) {
-      newErrors.password = "Password must be at least 8 characters";
-    } else if (!/[A-Z]/.test(password)) {
-      newErrors.password =
-        "Password must contain at least one uppercase letter";
-    } else if (!/[a-z]/.test(password)) {
-      newErrors.password =
-        "Password must contain at least one lowercase letter";
-    } else if (!/[0-9]/.test(password)) {
-      newErrors.password = "Password must contain at least one number";
-    }
-
-    // Merchant-specific validation
-    if (role === "merchant") {
-      if (!tradeLicense.trim()) {
-        newErrors.tradeLicense = "Trade license, NID, or BIN code is required";
-      } else if (!/^[A-Za-z0-9]{8,20}$/.test(tradeLicense.trim())) {
-        newErrors.tradeLicense =
-          "Enter a valid Trade license / NID / BIN (8–20 alphanumeric characters)";
-      }
-    }
-
-    // Buyer-specific validation
-    if (role === "buyer") {
-      if (!deliveryCity.trim()) {
-        newErrors.deliveryCity = "Delivery city is required";
-      }
-    }
-
-    // Terms
-    if (!agreed) {
-      newErrors.agreed = "You must agree to the terms";
-    }
-
-    return newErrors;
-  };
+const Register = ({ initialRole = "merchant" }) => {
+  const [role, setRole] = useState(initialRole);
 
   const navigate = useNavigate();
 
+  const [name, setName] = useState("");
+  const [sellerType, setSellerType] = useState("Registered Business");
+  const [deliveryCity, setDeliveryCity] = useState("Dhaka");
+  const [tradeLicense, setTradeLicense] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("+880 ");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [category, setCategory] = useState("Electronics & Audio");
+  const [agreed, setAgreed] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    setRole(initialRole);
+    setErrors({});
+  }, [initialRole]);
+
+  const isMerchant = role === "merchant";
+
+  const passwordChecks = useMemo(() => {
+    return [
+      { label: "At least 8 characters", met: password.length >= 8 },
+      {
+        label: "Upper & lowercase",
+        met: /[a-z]/.test(password) && /[A-Z]/.test(password),
+      },
+      { label: "Number or symbol", met: /[\d\W_]/.test(password) },
+    ];
+  }, [password]);
+
+  const strengthLevel = useMemo(() => {
+    if (!password) {
+      return {
+        score: 0,
+        label: "Not set",
+        tone: "text-on-surface-variant",
+        bar: "bg-outline-variant/40",
+      };
+    }
+    const passed =
+      passwordChecks.filter((c) => c.met).length +
+      (password.length >= 12 ? 1 : 0);
+    if (passed <= 1)
+      return { score: 1, label: "Weak", tone: "text-error", bar: "bg-error" };
+    if (passed === 2)
+      return {
+        score: 2,
+        label: "Fair",
+        tone: "text-amber-600 dark:text-amber-400",
+        bar: "bg-amber-500",
+      };
+    if (passed === 3)
+      return {
+        score: 3,
+        label: "Good",
+        tone: "text-primary",
+        bar: "bg-primary",
+      };
+    return {
+      score: 4,
+      label: "Strong",
+      tone: "text-emerald-600 dark:text-emerald-400",
+      bar: "bg-emerald-500",
+    };
+  }, [password, passwordChecks]);
+
+  const clearError = (field) => {
+    if (errors[field]) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+  };
+
+  // Phone
+  const normalizePhone = (value) => {
+    let p = value.replace(/\D/g, "");
+    if (p.startsWith("880")) p = p.slice(3);
+    if (!p.startsWith("0")) p = "0" + p;
+    return p;
+  };
+
+  const isValidBDPhone = (p) => /^01[3-9]\d{8}$/.test(p);
+
+  const handleRoleSwitch = (nextRole) => {
+    if (isSubmitting || nextRole === role) return;
+
+    setRole(nextRole);
+    setErrors({});
+    setSuccess(false);
+  };
+
+  // Validation
+  const validationCheck = () => {
+    const nextErrors = {};
+
+    // Full name validation
+    if (!name.trim() || name.trim().length < 4) {
+      nextErrors.name = "Enter your full name (at least 4 characters).";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      nextErrors.email = "Please enter a valid email address";
+    }
+
+    // Email validation
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      nextErrors.email = "Enter a valid email address.";
+    }
+
+    // Phone validation
+    if (!isValidBDPhone(normalizePhone(phone))) {
+      nextErrors.phone = "Enter a valid Bangladesh mobile number.";
+    }
+    // Trade license validation (merchant only)
+    if (isMerchant) {
+      const license = tradeLicense.trim();
+
+      if (!license) {
+        nextErrors.tradeLicense =
+          "Trade License, NID, or BIN is required for merchant registration.";
+      } else if (!/^[A-Za-z0-9]{5,30}$/.test(license)) {
+        nextErrors.tradeLicense =
+          "Enter 5 to 30 letters or numbers only (no spaces or symbols).";
+      }
+    }
+
+    // Password validation
+    if (password.length < 8) {
+      nextErrors.password = "Password must be at least 8 characters long.";
+    } else if (!/[A-Z]/.test(password)) {
+      nextErrors.password =
+        "Password must contain at least one uppercase letter.";
+    } else if (!/[a-z]/.test(password)) {
+      nextErrors.password =
+        "Password must contain at least one lowercase letter.";
+    } else if (!/[\d\W_]/.test(password)) {
+      nextErrors.password =
+        "Password must contain at least one number or symbol.";
+    }
+
+    // Delivery city validation (Buyer only)
+    if (!isMerchant) {
+      if (!deliveryCity.trim() || deliveryCity.trim().length < 3) {
+        nextErrors.deliveryCity =
+          "Delivery city must be at least 3 characters long.";
+      }
+    }
+
+    // Agreement validation
+    if (!agreed) {
+      nextErrors.agreed =
+        "Accept the platform terms and inspection rules to continue.";
+    }
+
+    return nextErrors;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (isSubmitting) return;
+
     setErrors({});
 
-    const validationError = validateForm();
-    setErrors(validationError);
+    const validationResult = validationCheck();
 
-    if (Object.keys(validationError).length > 0) {
+    if (Object.keys(validationResult).length > 0) {
+      setErrors(validationResult);
       return;
     }
 
-    setIsSubmitting(true);
+    const commonData = {
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      phone: normalizePhone(phone),
+      password,
+      agreed,
+    };
 
     try {
-      if (role === "merchant") {
-        const response = await axios.post("/api/auth/register/merchant", {
-          name,
-          accountType,
-          email,
-          phone,
+      setIsSubmitting(true);
+
+      let response;
+
+      if (isMerchant) {
+        response = await axios.post("/api/auth/register/merchant", {
+          ...commonData,
+          accountType: sellerType,
           category,
-          tradeLicense,
-          password,
-          agreed,
+          tradeLicense: tradeLicense.trim(),
         });
-
-        console.log(response.data);
-
-        if (response.data.success) {
-          localStorage.setItem("token", response.data.token);
-
-          localStorage.setItem("user", JSON.stringify(response.data.user));
-
-          setSuccess(true);
-
-          setTimeout(() => {
-            navigate("/merchant/application-status", {
-              replace: true,
-            });
-          }, 1500);
-        }
       } else {
-        const response = await axios.post("/api/auth/register/customer", {
-          name,
-          email,
-          phone,
-          password,
-          deliveryCity,
-          agreed,
+        response = await axios.post("/api/auth/register/customer", {
+          ...commonData,
+          deliveryCity: deliveryCity.trim(),
+        });
+      }
+
+      if (!response.data.success) {
+        setErrors({
+          submit: response.data.message || "Registration failed.",
+        });
+        return;
+      }
+
+      // Save authentication data if the API returns them.
+      if (response.data.token) {
+        localStorage.setItem("token", response.data.token);
+      }
+
+      if (response.data.user) {
+        localStorage.setItem("user", JSON.stringify(response.data.user));
+      }
+
+      setSuccess(true);
+    } catch (error) {
+      console.error("Registration error:", error);
+
+      const serverErrors = error.response?.data?.errors;
+
+      if (Array.isArray(serverErrors)) {
+        const mappedErrors = {};
+
+        serverErrors.forEach((item) => {
+          mappedErrors[item.field] = item.message;
         });
 
-        if (response.data.success) {
-          setSuccess(true);
-          setTimeout(() => {
-            onNavigate("home");
-          }, 1500);
-        }
-      }
-    } catch (err) {
-      const errorData = err.response?.data?.errors;
-      const serverErrors = {};
-
-      if (err.response?.status === 400 && Array.isArray(errorData)) {
-        errorData.forEach((er) => {
-          serverErrors[er.field] = er.message;
+        setErrors(mappedErrors);
+      } else if (error.response?.status === 409) {
+        setErrors({
+          email: error.response.data.message,
         });
-        return setErrors(serverErrors);
+      } else {
+        setErrors({
+          submit:
+            error.response?.data?.message ||
+            "Registration failed. Please try again.",
+        });
       }
-
-      if (err.response?.status === 409) {
-        serverErrors.email = err.response?.data?.message;
-        return setErrors(serverErrors);
-      }
-
-      setErrors({
-        submit:
-          err.response?.data?.message ||
-          "Registration failed. Please try again.",
-      });
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="w-full flex-1 flex items-center justify-center py-12 px-gutter">
-      <div className="w-full max-w-xl bg-surface-container-lowest border border-outline-variant rounded-3xl p-8 shadow-xl relative overflow-hidden">
-        {/* Ambient Top Glow */}
-        <div className="absolute -top-16 -left-16 w-56 h-56 bg-secondary/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="w-full flex-1 flex items-center justify-center py-6 sm:py-10 px-gutter">
+      <div className="w-full max-w-2xl bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 sm:p-8 shadow-sm">
+        {/* Header & Role Segmented Switcher */}
+        <div className="space-y-5 pb-6 border-b border-outline-variant/40">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-2xl">
+                  {isMerchant ? "storefront" : "person_add"}
+                </span>
+              </div>
+              <div className="min-w-0">
+                <h1 className="text-xl sm:text-2xl font-bold text-on-surface tracking-tight text-balance font-[family-name:var(--font-headline-lg)]">
+                  {isMerchant
+                    ? "Merchant & Maker Registration"
+                    : "Create Buyer Account"}
+                </h1>
+                <p className="text-xs text-on-surface-variant mt-0.5">
+                  {isMerchant
+                    ? "Register your seller account · Verified within 48 hours"
+                    : "Shop verified independent studios · Instant account access"}
+                </p>
+              </div>
+            </div>
 
-        {/* Header */}
-        <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-secondary/10 text-secondary flex items-center justify-center mx-auto mb-3">
-            <span className="material-symbols-outlined text-2xl">
-              storefront
+            <span className="text-[11px] font-mono tabular-nums text-on-surface-variant shrink-0">
+              {isMerchant ? "Step 1 of 2" : "Express Setup"}
             </span>
           </div>
-          <h1 className="text-2xl font-extrabold text-on-surface tracking-tight">
-            Join the NexusMarket Network
-          </h1>
-          <p className="text-xs text-outline mt-1 max-w-sm mx-auto">
-            Choose whether you're joining to discover curated goods or onboard
-            your independent brand.
-          </p>
-        </div>
 
-        {/* Account Mode Selection Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
-          <button
-            type="button"
-            onClick={() => setRole("buyer")}
-            className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
-              role === "buyer"
-                ? "border-primary bg-primary/5 ring-1 ring-primary"
-                : "border-outline-variant/60 hover:border-outline"
-            }`}
+          {/* Account Role Segmented Control */}
+          <div
+            role="tablist"
+            aria-label="Select account registration type"
+            className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-1 bg-surface-container-low border border-outline-variant/50 rounded-xl"
           >
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="material-symbols-outlined text-primary text-xl">
-                shopping_cart
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isMerchant}
+              onClick={() => handleRoleSwitch("merchant")}
+              className={`py-2.5 px-3 rounded-lg text-xs transition-colors cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
+                isMerchant
+                  ? "bg-surface-container-lowest text-on-surface font-semibold shadow-xs"
+                  : "text-on-surface-variant hover:text-on-surface font-medium"
+              }`}
+            >
+              <span className="material-symbols-outlined text-base text-secondary">
+                storefront
               </span>
-              <span className="text-xs font-bold text-on-surface">
-                Buyer & Collector
-              </span>
-            </div>
-            <p className="text-[11px] text-outline leading-snug">
-              Shop 5,000+ verified studios, escrow checkout, and 7-day doorstep
-              inspection guarantee.
-            </p>
-          </button>
+              <span>Store Merchant & Maker</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setRole("merchant")}
-            className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
-              role === "merchant"
-                ? "border-secondary bg-secondary/5 ring-1 ring-secondary"
-                : "border-outline-variant/60 hover:border-outline"
-            }`}
-          >
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="material-symbols-outlined text-secondary text-xl">
-                verified
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isMerchant}
+              onClick={() => handleRoleSwitch("buyer")}
+              className={`py-2.5 px-3 rounded-lg text-xs transition-colors cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
+                !isMerchant
+                  ? "bg-surface-container-lowest text-on-surface font-semibold shadow-xs"
+                  : "text-on-surface-variant hover:text-on-surface font-medium"
+              }`}
+            >
+              <span className="material-symbols-outlined text-base text-primary">
+                shopping_bag
               </span>
-              <span className="text-xs font-bold text-on-surface">
-                Store Merchant & Maker
-              </span>
-            </div>
-            <p className="text-[11px] text-outline leading-snug">
-              0% Month 1 commission, unified logistics, 48-hr vetting, and
-              automated bi-weekly bank settlements.
-            </p>
-          </button>
+              <span>Buyer & Collector</span>
+            </button>
+          </div>
         </div>
 
         {success ? (
-          <div className="text-center py-8 space-y-3">
-            <div className="w-14 h-14 rounded-full bg-secondary/15 text-secondary flex items-center justify-center mx-auto">
-              <span className="material-symbols-outlined text-3xl">
+          <div className="py-10 space-y-5 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-secondary/15 text-secondary flex items-center justify-center mx-auto">
+              <span className="material-symbols-outlined text-2xl">
                 verified
               </span>
             </div>
-            <h3 className="font-bold text-base text-on-surface">
-              Welcome to NexusMarket!
-            </h3>
-            <p className="text-xs text-outline max-w-sm mx-auto">
-              Your{" "}
-              {role === "merchant"
-                ? "merchant studio application"
-                : "buyer profile"}{" "}
-              has been registered. Redirecting to your dashboard...
-            </p>
+
+            <div className="space-y-1.5 max-w-md mx-auto">
+              <h2 className="text-lg font-bold text-on-surface">
+                {isMerchant
+                  ? "Merchant Account Application Submitted"
+                  : "Welcome to NexusMarket"}
+              </h2>
+              <p className="text-xs text-on-surface-variant leading-relaxed">
+                {isMerchant
+                  ? "Your merchant application is now pending verification. Once approved, you can create your storefront profile and publish products."
+                  : "Your buyer profile is active. Redirecting you to the marketplace..."}
+              </p>
+            </div>
+
+            {isMerchant && (
+              <div className="max-w-md mx-auto text-left bg-surface-container-low border border-outline-variant/50 rounded-xl p-4 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-on-surface-variant">Applicant</span>
+                  <span className="font-semibold text-on-surface truncate">
+                    {name}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-on-surface-variant">Account Type</span>
+                  <span className="font-medium text-on-surface">
+                    {sellerType}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-on-surface-variant">Category</span>
+                  <span className="font-medium text-on-surface">
+                    {category}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-on-surface-variant">Email</span>
+                  <span className="font-mono text-on-surface truncate">
+                    {email}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(
+                    isMerchant ? "/merchant/application-status" : "/buyer",
+                    { replace: true },
+                  )
+                }
+                className="px-5 py-2.5 bg-primary hover:bg-primary-container text-on-primary rounded-xl text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>
+                  {isMerchant
+                    ? "Open Merchant Workspace"
+                    : "Open Buyer Account"}
+                </span>
+                <span className="material-symbols-outlined text-sm">
+                  arrow_forward
+                </span>
+              </button>
+            </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <form
+            noValidate
+            onSubmit={handleSubmit}
+            className="pt-6 space-y-5 text-xs"
+          >
+            {/* Group 1: Identity & Contact */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
               <div>
-                <label className="block font-medium text-on-surface mb-1">
-                  Your Full Name
+                <label className="block font-medium text-on-surface mb-1.5">
+                  Your Full Name <span className="text-error">*</span>
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Shariful Islam"
-                  className="w-full h-10 px-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
-                />
+                <div className="relative flex items-center">
+                  <span className="material-symbols-outlined absolute left-3 text-outline text-base pointer-events-none">
+                    person
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    aria-invalid={Boolean(errors.name)}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      clearError("name");
+                    }}
+                    placeholder="e.g. Tanvir Ahmed"
+                    className={`w-full h-10 pl-9 pr-3 rounded-xl text-on-surface focus:outline-none focus:ring-1 border ${
+                      errors.name
+                        ? "bg-error/[0.04] border-error focus:ring-error"
+                        : "bg-surface-container-low border-outline-variant/60 focus:ring-primary"
+                    }`}
+                  />
+                </div>
                 {errors.name && (
-                  <p className="mt-1 pl-1 text-[11px] text-red-500">
-                    {errors.name}
+                  <p
+                    role="alert"
+                    className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-error"
+                  >
+                    <span className="material-symbols-outlined text-[14px] shrink-0">
+                      error
+                    </span>
+                    <span>{errors.name}</span>
                   </p>
                 )}
               </div>
 
-              {role === "merchant" ? (
+              {isMerchant ? (
                 <div>
-                  <label className="block font-medium text-on-surface mb-1">
+                  <label className="block font-medium text-on-surface mb-1.5">
                     Seller Account Type
                   </label>
-                  <select
-                    key="merchant-seller-type"
-                    value={accountType}
-                    onChange={(e) => setAccountType(e.target.value)}
-                    className="w-full h-10 px-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
-                  >
-                    <option value="Registered Business">
-                      Registered Business / SME
-                    </option>
-                    <option value="Individual Maker">
-                      Individual Seller / Maker
-                    </option>
-                    <option value="Official Brand">
-                      Official Brand / Manufacturer
-                    </option>
-                    <option value="Authorized Distributor">
-                      Authorized Distributor
-                    </option>
-                  </select>
+                  <div className="relative flex items-center">
+                    <span className="material-symbols-outlined absolute left-3 text-outline text-base pointer-events-none">
+                      business_center
+                    </span>
+                    <select
+                      key="merchant-seller-type"
+                      value={sellerType}
+                      onChange={(e) => setSellerType(e.target.value)}
+                      className="w-full h-10 pl-9 pr-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                    >
+                      <option value="Registered Business">
+                        Registered Business / SME
+                      </option>
+                      <option value="Individual Maker">
+                        Individual Seller / Maker
+                      </option>
+                      <option value="Official Brand">
+                        Official Brand / Manufacturer
+                      </option>
+                      <option value="Authorized Distributor">
+                        Authorized Distributor
+                      </option>
+                    </select>
+                  </div>
                 </div>
               ) : (
                 <div>
-                  <label className="block font-medium text-on-surface mb-1">
+                  <label className="block font-medium text-on-surface mb-1.5">
                     Delivery City
                   </label>
-                  <input
-                    key="buyer-delivery-city"
-                    type="text"
-                    value={deliveryCity}
-                    onChange={(e) => setDeliveryCity(e.target.value)}
-                    className="w-full h-10 px-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
+                  <div className="relative flex items-center">
+                    <span className="material-symbols-outlined absolute left-3 text-outline text-base pointer-events-none">
+                      location_on
+                    </span>
+                    <input
+                      key="buyer-delivery-city"
+                      type="text"
+                      aria-invalid={Boolean(errors.deliveryCity)}
+                      required
+                      value={deliveryCity}
+                      onChange={(e) => {
+                        setDeliveryCity(e.target.value);
+                        clearError("deliveryCity");
+                      }}
+                      placeholder="e.g. Dhaka"
+                      className={`w-full h-10 pl-9 pr-3 rounded-xl text-on-surface focus:outline-none focus:ring-1 border ${
+                      errors.deliveryCity
+                        ? "bg-error/[0.04] border-error focus:ring-error"
+                        : "bg-surface-container-low border-outline-variant/60 focus:ring-primary"
+                    }`}
+                    />
+                  </div>
                   {errors.deliveryCity && (
-                    <p className="mt-1 pl-1 text-[11px] text-red-500">
-                      {errors.deliveryCity}
+                    <p
+                      role="alert"
+                      className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-error"
+                    >
+                      <span className="material-symbols-outlined text-[14px]">
+                        error
+                      </span>
+                      <span>{errors.deliveryCity}</span>
                     </p>
                   )}
                 </div>
               )}
 
               <div>
-                <label className="block font-medium text-on-surface mb-1">
-                  Email Address
+                <label className="block font-medium text-on-surface mb-1.5">
+                  Email Address <span className="text-error">*</span>
                 </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="tanvir@example.com"
-                  className="w-full h-10 px-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
-                />
+                <div className="relative flex items-center">
+                  <span className="material-symbols-outlined absolute left-3 text-outline text-base pointer-events-none">
+                    mail
+                  </span>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    aria-invalid={Boolean(errors.email)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      clearError("email");
+                    }}
+                    placeholder="tanvir@example.com"
+                    className={`w-full h-10 pl-9 pr-3 rounded-xl text-on-surface focus:outline-none focus:ring-1 border ${
+                      errors.email
+                        ? "bg-error/[0.04] border-error focus:ring-error"
+                        : "bg-surface-container-low border-outline-variant/60 focus:ring-primary"
+                    }`}
+                  />
+                </div>
                 {errors.email && (
-                  <p className="mt-1 pl-1 text-[11px] text-red-500">
-                    {errors.email}
+                  <p
+                    role="alert"
+                    className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-error"
+                  >
+                    <span className="material-symbols-outlined text-[14px] shrink-0">
+                      error
+                    </span>
+                    <span>{errors.email}</span>
                   </p>
                 )}
               </div>
 
               <div>
-                <label className="block font-medium text-on-surface mb-1">
-                  Mobile Phone
+                <label className="block font-medium text-on-surface mb-1.5">
+                  Mobile Phone (OTP Verification){" "}
+                  <span className="text-error">*</span>
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+880 1712 000000"
-                  className="w-full h-10 px-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface font-mono focus:outline-none focus:ring-1 focus:ring-primary"
-                />
+                <div className="relative flex items-center">
+                  <span className="material-symbols-outlined absolute left-3 text-outline text-base pointer-events-none">
+                    call
+                  </span>
+                  <input
+                    type="tel"
+                    required
+                    value={phone}
+                    aria-invalid={Boolean(errors.phone)}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      clearError("phone");
+                    }}
+                    placeholder="+880 1712 000000"
+                    className={`w-full h-10 pl-9 pr-3 rounded-xl text-on-surface font-mono tabular-nums focus:outline-none focus:ring-1 border ${
+                      errors.phone
+                        ? "bg-error/[0.04] border-error focus:ring-error"
+                        : "bg-surface-container-low border-outline-variant/60 focus:ring-primary"
+                    }`}
+                  />
+                </div>
                 {errors.phone && (
-                  <p className="mt-1 pl-1 text-[11px] text-red-500">
-                    {errors.phone}
+                  <p
+                    role="alert"
+                    className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-error"
+                  >
+                    <span className="material-symbols-outlined text-[14px] shrink-0">
+                      error
+                    </span>
+                    <span>{errors.phone}</span>
                   </p>
                 )}
               </div>
             </div>
 
-            {role === "merchant" && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            {/* Group 2: Business Classification & Compliance (Merchant only) */}
+            {isMerchant && (
+              <div className="pt-4 border-t border-outline-variant/40 grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                 <div>
-                  <label className="block font-medium text-on-surface mb-1">
+                  <label className="block font-medium text-on-surface mb-1.5">
                     Primary Product Category
                   </label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full h-10 px-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
-                  >
-                    <option>Electronics & Audio</option>
-                    <option>Mechanical Keyboards & Tech Gear</option>
-                    <option>Curated Apparel & Leather Goods</option>
-                    <option>Smart Home & IoT</option>
-                    <option>Photography & Optics</option>
-                    <option>Fashion</option>
-                  </select>
+                  <div className="relative flex items-center">
+                    <span className="material-symbols-outlined absolute left-3 text-outline text-base pointer-events-none">
+                      category
+                    </span>
+                    <select
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                      className="w-full h-10 pl-9 pr-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                    >
+                      <option>Electronics & Audio</option>
+                      <option>Mechanical Keyboards & Tech Gear</option>
+                      <option>Curated Apparel & Leather Goods</option>
+                      <option>Smart Home & IoT</option>
+                      <option>Photography & Optics</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div>
-                  <label className="block font-medium text-on-surface mb-1">
-                    Trade License / NID / BIN
-                  </label>
-                  <input
-                    key="merchant-trade-license"
-                    type="text"
-                    value={tradeLicense}
-                    onChange={(e) => setTradeLicense(e.target.value)}
-                    placeholder="e.g. TRAD/DNCC/01928"
-                    className="w-full h-10 px-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface font-mono focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label className="block font-medium text-on-surface">
+                      Trade License / NID / BIN{" "}
+                      <span className="text-error">*</span>
+                    </label>
+                  </div>
+                  <div className="relative flex items-center">
+                    <span className="material-symbols-outlined absolute left-3 text-outline text-base pointer-events-none">
+                      badge
+                    </span>
+                    <input
+                      key="merchant-trade-license"
+                      aria-invalid={Boolean(errors.tradeLicense)}
+                      type="text"
+                      value={tradeLicense}
+                      onChange={(e) => setTradeLicense(e.target.value)}
+                      placeholder="e.g. TRAD/DNCC/01928"
+                      className="w-full h-10 pl-9 pr-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface font-mono focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
                   {errors.tradeLicense && (
-                    <p className="mt-1 pl-1 text-[11px] text-red-500">
-                      {errors.tradeLicense}
+                    <p
+                      role="alert"
+                      className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-error"
+                    >
+                      <span className="material-symbols-outlined text-[14px]">
+                        error
+                      </span>
+                      <span>{errors.tradeLicense}</span>
                     </p>
                   )}
                 </div>
               </div>
             )}
 
-            <div className="pt-2">
-              <label className="block font-medium text-on-surface mb-1">
-                Create Password
-              </label>
-              <div className="relative flex items-center">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 8 characters with numbers"
-                  className="w-full h-10 pl-3 pr-11 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary font-mono"
-                />
-                <button
-                  id="togglePasswordBtn"
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  title={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2 w-7 h-7 flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-high/60 rounded-lg transition-colors cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-lg select-none">
-                    {showPassword ? "visibility_off" : "visibility"}
+            {/* Group 3: Password & Strength Meter */}
+            <div className="pt-4 border-t border-outline-variant/40 space-y-3">
+              <div>
+                <label className="block font-medium text-on-surface mb-1.5">
+                  Create Password <span className="text-error">*</span>
+                </label>
+                <div className="relative flex items-center">
+                  <span className="material-symbols-outlined absolute left-3 text-outline text-base pointer-events-none">
+                    lock
                   </span>
-                </button>
+                  <input
+                    id="signUpPasswordInput"
+                    type={showPassword ? "text" : "password"}
+                    required
+                    value={password}
+                    aria-invalid={Boolean(errors.password)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      clearError("password");
+                    }}
+                    placeholder="At least 8 characters with numbers"
+                    className={`w-full h-10 pl-9 pr-11 rounded-xl text-on-surface font-mono text-xs focus:outline-none focus:ring-1 border ${
+                      errors.password
+                        ? "bg-error/[0.04] border-error focus:ring-error"
+                        : "bg-surface-container-low border-outline-variant/60 focus:ring-primary"
+                    }`}
+                  />
+                  <button
+                    id="toggleSignUpPasswordBtn"
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
+                    title={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-1 w-9 h-9 flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-high/60 rounded-lg transition-colors cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-lg select-none">
+                      {showPassword ? "visibility_off" : "visibility"}
+                    </span>
+                  </button>
+                </div>
+                {errors.password && (
+                  <p
+                    role="alert"
+                    className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-error"
+                  >
+                    <span className="material-symbols-outlined text-[14px] shrink-0">
+                      error
+                    </span>
+                    <span>{errors.password}</span>
+                  </p>
+                )}
               </div>
-              {errors.password && (
-                <p className="mt-1 pl-1 text-[11px] text-red-500">
-                  {errors.password}
-                </p>
-              )}
+
+              {/* Live Password Strength Indicator */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-on-surface-variant font-medium">
+                    Password strength
+                  </span>
+                  <span className={`font-semibold ${strengthLevel.tone}`}>
+                    {strengthLevel.label}
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[1, 2, 3, 4].map((step) => (
+                    <div
+                      key={step}
+                      className={`h-1.5 rounded-full transition-colors ${
+                        strengthLevel.score >= step
+                          ? strengthLevel.bar
+                          : "bg-surface-container-low border border-outline-variant/40"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
+                  {passwordChecks.map((check) => (
+                    <div
+                      key={check.label}
+                      className={`flex items-center gap-1 text-[11px] ${
+                        check.met
+                          ? "text-emerald-600 dark:text-emerald-400 font-medium"
+                          : "text-on-surface-variant"
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[14px] shrink-0">
+                        {check.met ? "check_circle" : "radio_button_unchecked"}
+                      </span>
+                      <span>{check.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
 
-            <div className="pt-2">
-              <label className="flex items-start gap-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  required
-                  checked={agreed}
-                  onChange={(e) => setAgreed(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 rounded text-primary border-outline-variant accent-primary cursor-pointer"
-                />
-                <span className="text-[11px] text-outline leading-tight">
-                  {role === "merchant"
-                    ? "I agree to NexusMarket’s Merchant Code of Conduct, Escrow Vault Guarantee, and 7-Day Doorstep Inspection Rules."
-                    : "I agree to NexusMarket’s Buyer Code of Conduct, Escrow Vault Guarantee, and 7-Day Doorstep Inspection Rules."}
-                </span>
-              </label>
-              {errors.agreed && (
-                <p className="mt-1 pl-1 text-[11px] text-red-500">
-                  {errors.agreed}
-                </p>
+            {/* Agreement & Submit */}
+            <div className="pt-2 space-y-4">
+              <div>
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={agreed}
+                    onChange={(e) => {
+                      setAgreed(e.target.checked);
+                      clearError("agreed");
+                    }}
+                    className="mt-0.5 w-4 h-4 rounded text-primary border-outline-variant accent-primary cursor-pointer"
+                  />
+                  <span className="text-[11px] text-on-surface-variant leading-relaxed">
+                    I agree to NexusMarket's Merchant & Buyer Code of Conduct,
+                    Terms of Service, and 7-Day Doorstep Inspection Rules.
+                  </span>
+                </label>
+                {errors.agreed && (
+                  <p
+                    role="alert"
+                    className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-error"
+                  >
+                    <span className="material-symbols-outlined text-[14px] shrink-0">
+                      error
+                    </span>
+                    <span>{errors.agreed}</span>
+                  </p>
+                )}
+              </div>
+
+              {errors.submit && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl border border-error/30 bg-error/[0.04] text-error text-xs"
+                >
+                  {errors.submit}
+                </div>
               )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full py-3 px-4 sm:px-5 bg-primary hover:bg-primary-container disabled:opacity-70 text-on-primary rounded-xl font-semibold text-xs transition-colors cursor-pointer flex items-center justify-center gap-2 text-center sm:whitespace-nowrap"
+              >
+                {isSubmitting ? (
+                  <>
+                    <span className="material-symbols-outlined text-sm animate-spin">
+                      refresh
+                    </span>
+                    <span>Provisioning Account...</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined text-base">
+                      verified_user
+                    </span>
+                    <span>
+                      {isMerchant
+                        ? "Create Merchant Account & Apply"
+                        : "Create Buyer Account & Start Exploring"}
+                    </span>
+                  </>
+                )}
+              </button>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-outline-variant/40 text-[11px] text-on-surface-variant">
+                <span>256-bit TLS encryption · Free application</span>
+                <div>
+                  Already registered?{" "}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate("/login", {
+                        state: { role },
+                      })
+                    }
+                    className="text-primary font-semibold hover:underline cursor-pointer whitespace-nowrap"
+                  >
+                    Sign In to Existing Account
+                  </button>
+                </div>
+              </div>
             </div>
-
-            {errors.submit && (
-              <p className="text-[11px] text-red-500 font-medium">
-                {errors.submit}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full py-3.5 bg-primary hover:bg-primary-container text-on-primary rounded-xl font-bold text-xs shadow-md transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
-            >
-              {isSubmitting ? (
-                <>
-                  <span className="material-symbols-outlined text-sm animate-spin">
-                    refresh
-                  </span>
-                  <span>Provisioning Account...</span>
-                </>
-              ) : (
-                <>
-                  <span className="material-symbols-outlined text-base">
-                    verified_user
-                  </span>
-                  <span>
-                    {role === "merchant"
-                      ? "Submit Merchant Studio Application"
-                      : "Create Buyer Account & Start Exploring"}
-                  </span>
-                </>
-              )}
-            </button>
           </form>
         )}
-
-        <div className="mt-6 text-center pt-4 border-t border-outline-variant/30 text-xs text-outline">
-          Already registered?{" "}
-          <NavLink
-            to="/login"
-            onClick={() => onNavigate("signin")}
-            className="text-primary font-bold hover:underline cursor-pointer"
-          >
-            Sign In to Existing Account
-          </NavLink>
-        </div>
       </div>
     </div>
   );
