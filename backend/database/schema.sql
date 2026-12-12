@@ -245,9 +245,9 @@ DELETE FROM products;
 DELETE FROM merchant_stores;
 
 -- Drop the tables
-DROP TABLE users CASCADE;
-DROP TABLE merchant_applications CASCADE;
-DROP TABLE merchant_application_submissions CASCADE;
-DROP TABLE buyer_profiles CASCADE;
-DROP TABLE products CASCADE;
-DROP TABLE merchant_stores CASCADE;
+-- DROP TABLE users CASCADE;
+-- DROP TABLE merchant_applications CASCADE;
+-- DROP TABLE merchant_application_submissions CASCADE;
+-- DROP TABLE buyer_profiles CASCADE;
+-- DROP TABLE products CASCADE;
+-- DROP TABLE merchant_stores CASCADE;

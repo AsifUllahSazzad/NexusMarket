@@ -1,63 +1,89 @@
 import { body } from "express-validator";
+import {
+  isValidBDPhone,
+  normalizePhone,
+} from "../services/phoneNumberNormalization.js";
 
-// Register Validator
+const nameRegex = /^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u;
+
+const passwordCharacterRegex = /[\d]|[^\p{L}\p{N}\s]/u;
+
+// Merchant Registration Validator
 export const merchantApplicationValidator = [
   body("name")
+    .isString()
+    .withMessage("Name must be a string.")
+    .bail()
     .trim()
     .notEmpty()
-    .withMessage("Full name is required")
+    .withMessage("Full name is required.")
+    .bail()
     .isLength({ min: 4 })
-    .withMessage("Name must be at least 4 characters")
-    .matches(/^[A-Za-z\s]+$/)
-    .withMessage("Name can only contain letters and spaces"),
+    .withMessage("Name must be at least 4 characters.")
+    .bail()
+    .matches(nameRegex)
+    .withMessage(
+      "Name can only contain letters, spaces, apostrophes, and hyphens.",
+    ),
 
   body("email")
+    .isString()
+    .withMessage("Email must be a string.")
+    .bail()
     .trim()
     .notEmpty()
-    .withMessage("Email is required")
-    .matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)
-    .withMessage("Please enter a valid email address")
+    .withMessage("Email is required.")
+    .bail()
     .isEmail()
-    .withMessage("Please enter a valid email address")
-    .customSanitizer((value) => value.toLowerCase())
+    .withMessage("Please enter a valid email address.")
+    .bail()
     .normalizeEmail(),
 
   body("phone")
+    .isString()
+    .withMessage("Phone must be a string.")
+    .bail()
     .trim()
     .notEmpty()
-    .withMessage("Contact phone number is required.")
+    .withMessage("Enter a valid Bangladesh mobile number.")
     .bail()
-    .customSanitizer((value) => {
-      let v = String(value).replace(/[\s-]/g, ""); // remove spaces and dashes
-
-      if (v.startsWith("+880")) v = v.slice(4); // remove +880 if present
-      if (!v.startsWith("0")) v = "0" + v; // add leading 0 if missing
-
-      return v;
-    })
-    .matches(/^\d{11}$/)
+    .customSanitizer(normalizePhone)
+    .custom(isValidBDPhone)
     .withMessage("Enter a valid Bangladesh mobile number."),
 
   body("tradeLicense")
+    .isString()
+    .withMessage("Trade license must be a string.")
+    .bail()
     .trim()
     .notEmpty()
-    .withMessage("Trade license, NID, or BIN code is required")
-    .matches(/^[A-Za-z0-9]{8,20}$/)
     .withMessage(
-      "Enter a valid Trade license / NID / BIN (8–20 alphanumeric characters)",
+      "Trade License, NID, or BIN is required for merchant registration.",
+    )
+    .bail()
+    .matches(/^[A-Za-z0-9]{5,30}$/)
+    .withMessage(
+      "Enter 5 to 30 letters or numbers only (no spaces or symbols).",
     ),
 
   body("password")
+    .isString()
+    .withMessage("Password must be a string.")
+    .bail()
     .notEmpty()
-    .withMessage("Password is required")
+    .withMessage("Password is required.")
+    .bail()
     .isLength({ min: 8 })
-    .withMessage("Password must be at least 8 characters")
+    .withMessage("Password must be at least 8 characters long.")
+    .bail()
     .matches(/[A-Z]/)
-    .withMessage("Password must contain at least one uppercase letter")
+    .withMessage("Password must contain at least one uppercase letter.")
+    .bail()
     .matches(/[a-z]/)
-    .withMessage("Password must contain at least one lowercase letter")
-    .matches(/[0-9]/)
-    .withMessage("Password must contain at least one number"),
+    .withMessage("Password must contain at least one lowercase letter.")
+    .bail()
+    .matches(passwordCharacterRegex)
+    .withMessage("Password must contain at least one number or symbol."),
 
   body("agreed")
     .custom((value) => value === true)
@@ -65,55 +91,81 @@ export const merchantApplicationValidator = [
 ];
 
 // Merchant Profile Updated Validator
+
 export const updateProfileValidation = [
   body("owner_name")
     .optional()
     .isString()
     .withMessage("Name must be a string.")
+    .bail()
     .trim()
+    .notEmpty()
+    .withMessage("Name cannot be empty.")
+    .bail()
     .isLength({ min: 4 })
     .withMessage("Name must be at least 4 characters.")
-    .matches(/^[A-Za-z\s]+$/)
-    .withMessage("Name can only contain letters and spaces."),
+    .bail()
+    .matches(nameRegex)
+    .withMessage(
+      "Name can only contain letters, spaces, apostrophes, and hyphens.",
+    ),
 
   body("phone")
     .optional()
+    .isString()
+    .withMessage("Phone must be a string.")
+    .bail()
     .trim()
-    .customSanitizer((value) => {
-      let v = String(value).replace(/[\s-]/g, ""); // remove spaces and dashes
-
-      if (v.startsWith("+880")) v = v.slice(4); // remove +880 if present
-      if (!v.startsWith("0")) v = "0" + v; // add leading 0 if missing
-
-      return v;
-    })
-    .matches(/^\d{11}$/)
+    .notEmpty()
+    .withMessage("Phone cannot be empty.")
+    .bail()
+    .matches(/^\+?[\d\s-]+$/)
+    .withMessage("Enter a valid Bangladesh mobile number.")
+    .bail()
+    .customSanitizer(normalizePhone)
+    .custom(isValidBDPhone)
     .withMessage("Enter a valid Bangladesh mobile number."),
 ];
 
 // Update Password Validator
+
 export const updatePasswordValidation = [
   body("currentPassword")
+    .isString()
+    .withMessage("Current password must be a string.")
+    .bail()
     .notEmpty()
     .withMessage("Current password is required."),
 
   body("newPassword")
+    .isString()
+    .withMessage("Password must be a string.")
+    .bail()
     .notEmpty()
     .withMessage("New password is required.")
+    .bail()
     .isLength({ min: 8 })
-    .withMessage("Password must be at least 8 characters")
+    .withMessage("Password must be at least 8 characters long.")
+    .bail()
     .matches(/[A-Z]/)
-    .withMessage("Password must contain at least one uppercase letter")
+    .withMessage("Password must contain at least one uppercase letter.")
+    .bail()
     .matches(/[a-z]/)
-    .withMessage("Password must contain at least one lowercase letter")
-    .matches(/[0-9]/)
-    .withMessage("Password must contain at least one number")
+    .withMessage("Password must contain at least one lowercase letter.")
+    .bail()
+    .matches(passwordCharacterRegex)
+    .withMessage("Password must contain at least one number or symbol.")
+    .bail()
     .custom((value, { req }) => value !== req.body.currentPassword)
-    .withMessage("New password must be different from current password"),
+    .withMessage("New password must be different from current password."),
 
   body("confirmPassword")
+    .isString()
+    .withMessage("Confirmation password must be a string.")
+    .bail()
     .notEmpty()
     .withMessage("Please confirm your new password.")
+    .bail()
     .custom((value, { req }) => value === req.body.newPassword)
-    .withMessage("Passwords do not match"),
+    .withMessage("Passwords do not match."),
 ];

@@ -1,79 +1,94 @@
-import { body, validationResult } from "express-validator";
+import { body } from "express-validator";
+import {
+  isValidBDPhone,
+  normalizePhone,
+} from "../services/phoneNumberNormalization.js";
 
-const buyerRegistrationValidation = [
+// Reusable validation rules
+const nameRegex = /^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u;
+
+const passwordCharacterRegex = /[\d]|[^\p{L}\p{N}\s]/u;
+
+// Buyer Registration Validator
+export const buyerRegistrationValidation = [
+  // Full name
   body("name")
+    .isString()
+    .withMessage("Name must be a string.")
+    .bail()
     .trim()
     .notEmpty()
-    .withMessage("Full name is required")
+    .withMessage("Full name is required.")
+    .bail()
     .isLength({ min: 4 })
     .withMessage("Name must be at least 4 characters.")
-    .matches(/^[A-Za-z\s]+$/)
-    .withMessage("Name can only contain letters and spaces"),
+    .bail()
+    .matches(nameRegex)
+    .withMessage(
+      "Name can only contain letters, spaces, apostrophes, and hyphens.",
+    ),
 
+  // Email
   body("email")
+    .isString()
+    .withMessage("Email must be a string.")
+    .bail()
     .trim()
     .notEmpty()
-    .withMessage("Email is required")
-    .matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)
-    .withMessage("Please enter a valid email address")
+    .withMessage("Email is required.")
+    .bail()
     .isEmail()
-    .withMessage("Please enter a valid email address")
-    .customSanitizer((value) => value.toLowerCase())
+    .withMessage("Please enter a valid email address.")
+    .bail()
     .normalizeEmail(),
 
+  // Phone
   body("phone")
+    .isString()
+    .withMessage("Phone must be a string.")
+    .bail()
     .trim()
     .notEmpty()
-    .withMessage("Contact phone number is required.")
+    .withMessage("Enter a valid Bangladesh mobile number.")
     .bail()
-    .customSanitizer((value) => {
-      let v = String(value).replace(/[\s-]/g, ""); // remove spaces and dashes
-
-      if (v.startsWith("+880")) v = v.slice(4); // remove +880 if present
-      if (!v.startsWith("0")) v = "0" + v; // add leading 0 if missing
-
-      return v;
-    })
-    .matches(/^\d{11}$/)
+    .customSanitizer(normalizePhone)
+    .custom(isValidBDPhone)
     .withMessage("Enter a valid Bangladesh mobile number."),
 
+  // Password
   body("password")
+    .isString()
+    .withMessage("Password must be a string.")
+    .bail()
     .notEmpty()
-    .withMessage("Password is required")
+    .withMessage("Password is required.")
+    .bail()
     .isLength({ min: 8 })
-    .withMessage("Password must be at least 8 characters")
+    .withMessage("Password must be at least 8 characters long.")
+    .bail()
     .matches(/[A-Z]/)
-    .withMessage("Password must contain at least one uppercase letter")
+    .withMessage("Password must contain at least one uppercase letter.")
+    .bail()
     .matches(/[a-z]/)
-    .withMessage("Password must contain at least one lowercase letter")
-    .matches(/[0-9]/)
-    .withMessage("Password must contain at least one number"),
+    .withMessage("Password must contain at least one lowercase letter.")
+    .bail()
+    .matches(passwordCharacterRegex)
+    .withMessage("Password must contain at least one number or symbol."),
 
+  // Delivery city
   body("deliveryCity")
+    .isString()
+    .withMessage("Delivery city must be a string.")
+    .bail()
     .trim()
     .notEmpty()
-    .withMessage("Delivery city is required"),
+    .withMessage("Delivery city is required.")
+    .bail()
+    .isLength({ min: 3 })
+    .withMessage("Delivery city must be at least 3 characters long."),
 
+  // Agreement
   body("agreed")
     .custom((value) => value === true)
-    .withMessage("You must agree to the terms"),
+    .withMessage("Accept the platform terms and inspection rules to continue."),
 ];
-
-const validateBuyerRegistration = (req, res, next) => {
-  const errors = validationResult(req);
-
-  if (!errors.isEmpty()) {
-    return res.status(400).json({
-      success: false,
-      message: "Validation failed.",
-      errors: errors.array().map((error) => ({
-        field: error.path,
-        message: error.msg,
-      })),
-    });
-  }
-
-  next();
-};
-
-export { buyerRegistrationValidation, validateBuyerRegistration };

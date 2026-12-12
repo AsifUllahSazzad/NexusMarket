@@ -1,24 +1,18 @@
 import express from "express";
-import {
-  buyerRegistrationValidation,
-  validateBuyerRegistration,
-} from "../validators/buyerRegistrationValidator.js";
+import { buyerRegistrationValidation } from "../validators/buyerRegistrationValidator.js";
 import { registerBuyer } from "../controllers/customer.controller.js";
 import { registerMerchant } from "../controllers/merchant.application.controller.js";
-import {
-  merchantApplicationValidator,
-} from "../validators/merchantApplicationValidator.js";
+import { merchantApplicationValidator } from "../validators/merchantApplicationValidator.js";
 import { login } from "../controllers/auth.controller.js";
 import { validate } from "../middleware/validate.middleware.js";
 
 const router = express.Router();
 
-
 // Customer Registration
 router.post(
   "/register/customer",
   buyerRegistrationValidation,
-  validateBuyerRegistration,
+  validate,
   registerBuyer,
 );
 
