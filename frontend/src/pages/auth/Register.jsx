@@ -87,10 +87,17 @@ const Register = ({ initialRole = "merchant" }) => {
 
   // Phone
   const normalizePhone = (value) => {
-    let p = value.replace(/\D/g, "");
-    if (p.startsWith("880")) p = p.slice(3);
-    if (!p.startsWith("0")) p = "0" + p;
-    return p;
+    let phone = value.replace(/\D/g, "");
+
+    if (phone.startsWith("880")) {
+      phone = phone.slice(3);
+    }
+
+    if (phone.length === 10) {
+      phone = "0" + phone;
+    }
+
+    return phone;
   };
 
   const isValidBDPhone = (p) => /^01[3-9]\d{8}$/.test(p);
@@ -108,14 +115,21 @@ const Register = ({ initialRole = "merchant" }) => {
     const nextErrors = {};
 
     // Full name validation
-    if (!name.trim() || name.trim().length < 4) {
+    const trimmedName = name.trim();
+    if (trimmedName.length < 4) {
       nextErrors.name = "Enter your full name (at least 4 characters).";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      nextErrors.email = "Please enter a valid email address";
+    } else if (
+      !/^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u.test(trimmedName)
+    ) {
+      nextErrors.name =
+        "Name can only contain letters, spaces, apostrophes, and hyphens.";
     }
 
     // Email validation
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      nextErrors.email = "Email is required.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       nextErrors.email = "Enter a valid email address.";
     }
 
@@ -123,6 +137,7 @@ const Register = ({ initialRole = "merchant" }) => {
     if (!isValidBDPhone(normalizePhone(phone))) {
       nextErrors.phone = "Enter a valid Bangladesh mobile number.";
     }
+
     // Trade license validation (merchant only)
     if (isMerchant) {
       const license = tradeLicense.trim();
@@ -496,10 +511,10 @@ const Register = ({ initialRole = "merchant" }) => {
                       }}
                       placeholder="e.g. Dhaka"
                       className={`w-full h-10 pl-9 pr-3 rounded-xl text-on-surface focus:outline-none focus:ring-1 border ${
-                      errors.deliveryCity
-                        ? "bg-error/[0.04] border-error focus:ring-error"
-                        : "bg-surface-container-low border-outline-variant/60 focus:ring-primary"
-                    }`}
+                        errors.deliveryCity
+                          ? "bg-error/[0.04] border-error focus:ring-error"
+                          : "bg-surface-container-low border-outline-variant/60 focus:ring-primary"
+                      }`}
                     />
                   </div>
                   {errors.deliveryCity && (
@@ -637,7 +652,11 @@ const Register = ({ initialRole = "merchant" }) => {
                       value={tradeLicense}
                       onChange={(e) => setTradeLicense(e.target.value)}
                       placeholder="e.g. TRAD/DNCC/01928"
-                      className="w-full h-10 pl-9 pr-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface font-mono focus:outline-none focus:ring-1 focus:ring-primary"
+                      className={`w-full h-10 pl-9 pr-3 rounded-xl text-on-surface focus:outline-none focus:ring-1 border ${
+                        errors.tradeLicense
+                          ? "bg-error/[0.04] border-error focus:ring-error"
+                          : "bg-surface-container-low border-outline-variant/60 focus:ring-primary"
+                      }`}
                     />
                   </div>
                   {errors.tradeLicense && (
