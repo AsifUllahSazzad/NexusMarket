@@ -26,3 +26,4 @@ vite.config.js
 *.sln
 *.sw?
 .env
+private_uploads/
