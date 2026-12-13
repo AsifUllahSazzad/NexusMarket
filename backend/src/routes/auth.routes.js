@@ -5,6 +5,7 @@ import { registerMerchant } from "../controllers/merchant.application.controller
 import { merchantApplicationValidator } from "../validators/merchantApplicationValidator.js";
 import { login } from "../controllers/auth.controller.js";
 import { validate } from "../middleware/validate.middleware.js";
+import { merchantDocumentUpload } from "../middleware/merchantUpload.middleware.js";
 
 const router = express.Router();
 
@@ -19,6 +20,7 @@ router.post(
 // Merchant Registration
 router.post(
   "/register/merchant",
+  merchantDocumentUpload,
   merchantApplicationValidator,
   validate,
   registerMerchant,

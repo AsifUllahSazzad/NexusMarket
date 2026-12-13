@@ -1,239 +1,182 @@
 -- Create users table
-CREATE TABLE IF NOT EXISTS users (
+CREATE TABLE users (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
     full_name VARCHAR(150) NOT NULL,
+
     email VARCHAR(255) NOT NULL UNIQUE,
-    mobile_phone VARCHAR(30) NOT NULL,
+
+    mobile_phone VARCHAR(20) NOT NULL,
+
     password_hash TEXT NOT NULL,
+
     role VARCHAR(20) NOT NULL DEFAULT 'buyer'
         CHECK (role IN ('buyer', 'merchant', 'admin')),
-    agreement_accepted BOOLEAN NOT NULL
-        CHECK (agreement_accepted = TRUE),
-    agreement_accepted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+
+    agreement_accepted BOOLEAN NOT NULL DEFAULT FALSE,
+
+    agreement_accepted_at TIMESTAMPTZ,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT chk_user_agreement_timestamp
+        CHECK (
+            (agreement_accepted = FALSE AND agreement_accepted_at IS NULL)
+            OR
+            (agreement_accepted = TRUE AND agreement_accepted_at IS NOT NULL)
+        )
 );
+-- -------------------------------
 
--- Password changed timestamp for security purposes
-ALTER TABLE users
-ADD COLUMN password_changed_at TIMESTAMPTZ;
-
--- Create buyer_profiles table
-CREATE TABLE IF NOT EXISTS buyer_profiles (
-    user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-
-    delivery_city VARCHAR(100) NOT NULL
-);
-
--- Create merchant_applications table
-CREATE TABLE IF NOT EXISTS merchant_applications (
+-- Merchant Application
+CREATE TABLE merchant_applications (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
-    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL UNIQUE,
 
-    seller_account_type TEXT NOT NULL,
+    -- Commercial Seller Information
+    seller_type VARCHAR(50) NOT NULL,
 
-    primary_product_category VARCHAR(100) NOT NULL,
+    -- Identity Verification
+    nid_number VARCHAR(30) UNIQUE NOT NULL,
 
-    trade_license_code TEXT NOT NULL,
-    
+    nid_front_url TEXT NOT NULL,
+
+    nid_back_url TEXT NOT NULL,
+
+    owner_photo_url TEXT NOT NULL,
+
+    -- Business Verification
+    trade_license_code VARCHAR(100) NOT NULL,
+
+    trade_license_document_url TEXT,
+
+    -- Application Review
     status VARCHAR(20) NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending', 'approved', 'rejected')),
 
-    reviewed_by BIGINT REFERENCES users(id),
+    rejection_reason TEXT,
+
+    reviewed_by BIGINT,
 
     reviewed_at TIMESTAMPTZ,
 
-    rejection_reason TEXT,
+    submitted_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
--- Create unique index to ensure one active merchant application per user
-CREATE UNIQUE INDEX IF NOT EXISTS
-    merchant_applications_one_active_per_user
-ON merchant_applications (user_id)
-WHERE status IN ('pending', 'approved');
-
--- Create indexes for performance optimization
-CREATE INDEX IF NOT EXISTS idx_merchant_applications_user_id
-    ON merchant_applications(user_id);
-
--- Create index on status for faster queries
-CREATE INDEX IF NOT EXISTS idx_merchant_applications_status
-    ON merchant_applications(status);
-
--- Create resubmission history table for merchant applications
-CREATE TABLE IF NOT EXISTS merchant_application_submissions (
-    submission_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-
-    application_id BIGINT NOT NULL
-        REFERENCES merchant_applications(id)
+    CONSTRAINT fk_merchant_application_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(id)
         ON DELETE CASCADE,
 
-    version INTEGER NOT NULL,
+    CONSTRAINT fk_merchant_application_reviewer
+        FOREIGN KEY (reviewed_by)
+        REFERENCES users(id)
+        ON DELETE SET NULL,
 
-    owner_name VARCHAR(150) NOT NULL,
-
-    seller_account_type TEXT NOT NULL,
-
-    primary_product_category VARCHAR(100) NOT NULL,
-
-    trade_license_code TEXT NOT NULL,
-    mobile_phone VARCHAR(30) NOT NULL,
-
-    compliance_note TEXT,
-
-    submitted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-
-    CONSTRAINT unique_application_version
-        UNIQUE (application_id, version),
-
-    CONSTRAINT positive_submission_version
-        CHECK (version >= 1)
+    CONSTRAINT chk_merchant_seller_type
+    CHECK (
+        seller_type IN (
+            'retailer',
+            'wholesaler',
+            'manufacturer',
+            'brand_owner',
+            'distributor',
+            'importer',
+            'other'
+        )
+    )
 );
 
+CREATE INDEX idx_merchant_applications_status
+ON merchant_applications(status);
 
--- Create a product table
-CREATE TABLE IF NOT EXISTS products (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-
-    merchant_id BIGINT NOT NULL
-        REFERENCES users(id) ON DELETE CASCADE,
-
-    product_name VARCHAR(200) NOT NULL,
-
-    sku VARCHAR(80),
-
-    image_url TEXT,
-
-    description TEXT,
-
-    category VARCHAR(100) NOT NULL,
-
-    price NUMERIC(12, 2) NOT NULL
-        CHECK (price >= 0),
-
-    stock_quantity INTEGER NOT NULL DEFAULT 0
-        CHECK (stock_quantity >= 0),
-
-    status VARCHAR(20) NOT NULL DEFAULT 'draft'
-        CHECK (status IN ('draft', 'active', 'archived')),
-
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-
--- Create merchant stores table
-CREATE TABLE IF NOT EXISTS merchant_stores (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-
-    merchant_id BIGINT NOT NULL UNIQUE
-        REFERENCES users(id) ON DELETE CASCADE,
-
-    store_banner TEXT NOT NULL,
-
-    store_logo TEXT NOT NULL,
-
-    store_name VARCHAR(200) NOT NULL,
-
-    store_handle VARCHAR(220) NOT NULL UNIQUE
-        CHECK (store_handle ~ '^@[a-z0-9]+(_[a-z0-9]+)*$'),
-
-    tagline VARCHAR(255),
-    description TEXT,
-
-    contact_email VARCHAR(255),
-    contact_phone VARCHAR(30),
-
-    support_hours VARCHAR(150),
-
-    address TEXT,
-    city VARCHAR(100),
-    postal_code VARCHAR(20),
-
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+CREATE INDEX idx_merchant_applications_submitted_at
+ON merchant_applications(submitted_at);
+-- --------------------------------------------------------
 
 
 
--- Index for merchant store lookup
-CREATE INDEX IF NOT EXISTS idx_merchant_stores_merchant_id
-    ON merchant_stores(merchant_id);
+-- -- Merchant application document
+-- CREATE TABLE merchant_application_documents (
+--     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
-    
+--     application_id BIGINT NOT NULL,
 
-BEGIN;
+--     document_type VARCHAR(50) NOT NULL,
 
-ALTER TABLE users
-DROP CONSTRAINT users_role_check;
+--     document_number VARCHAR(100),
 
-ALTER TABLE users
-ADD CONSTRAINT users_role_check
-CHECK (role IN ('buyer', 'merchant', 'admin'));
+--     file_url TEXT NOT NULL,
 
-COMMIT;
+--     file_name VARCHAR(255),
 
+--     mime_type VARCHAR(100),
 
--- Sku
-ALTER TABLE products
-    ADD CONSTRAINT idx_products_merchant_sku UNIQUE (sku);
-    
-ALTER TABLE products
-DROP CONSTRAINT idx_products_merchant_sku;
+--     file_size_bytes BIGINT,
 
-ALTER TABLE products
-ADD CONSTRAINT uq_products_merchant_sku
-UNIQUE (merchant_id, sku);
+--     verification_status VARCHAR(20) NOT NULL DEFAULT 'pending'
+--         CHECK (
+--             verification_status IN (
+--                 'pending',
+--                 'verified',
+--                 'rejected'
+--             )
+--         ),
 
+--     rejection_reason TEXT,
 
--- verify table
-SELECT table_name
-FROM information_schema.tables
-WHERE table_schema = 'public'
-  AND table_name IN (
-      'users',
-      'buyer_profiles',
-      'merchant_applications'
-  )
-ORDER BY table_name;
+--     reviewed_by BIGINT,
+
+--     reviewed_at TIMESTAMPTZ,
+
+--     uploaded_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+--     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+--     CONSTRAINT fk_application_documents_application
+--         FOREIGN KEY (application_id)
+--         REFERENCES merchant_applications(id)
+--         ON DELETE CASCADE,
+
+--     CONSTRAINT fk_application_documents_reviewer
+--         FOREIGN KEY (reviewed_by)
+--         REFERENCES users(id)
+--         ON DELETE SET NULL,
+
+--     CONSTRAINT chk_document_type
+--         CHECK (
+--             document_type IN (
+--                 'nid_front',
+--                 'nid_back',
+--                 'trade_license',
+--                 'owner_photo',
+--                 'business_registration',
+--                 'other'
+--             )
+--         ),
+
+--     CONSTRAINT chk_document_file_size
+--         CHECK (
+--             file_size_bytes IS NULL
+--             OR file_size_bytes > 0
+--         )
+-- );
+-- -- ------------------------------------------
 
 
 
 
-
-SELECT indexname
-FROM pg_indexes
-WHERE schemaname = 'public'
-  AND tablename = 'merchant_applications'
-ORDER BY indexname;
-
-
-SELECT to_regclass(
-    'public.merchant_application_submissions'
-);
-
-
-
-
--- ----------------------------
-SELECT conname, pg_get_constraintdef(oid)
-FROM pg_constraint
-WHERE conrelid = 'users'::regclass
-  AND contype = 'c';
-
-
-  
+--   -----------------------Check------------------------
 SELECT * FROM users;
 SELECT * FROM merchant_applications;
 select * from merchant_application_submissions;
 SELECT * FROM buyer_profiles;
 SELECT * FROM products;
 SELECT * FROM merchant_stores;
-
-SELECT to_regclass('public.products');
 
 
 -- Delete all data from the tables
@@ -245,9 +188,9 @@ DELETE FROM products;
 DELETE FROM merchant_stores;
 
 -- Drop the tables
--- DROP TABLE users CASCADE;
--- DROP TABLE merchant_applications CASCADE;
--- DROP TABLE merchant_application_submissions CASCADE;
--- DROP TABLE buyer_profiles CASCADE;
--- DROP TABLE products CASCADE;
--- DROP TABLE merchant_stores CASCADE;
+DROP TABLE users CASCADE;
+DROP TABLE merchant_applications CASCADE;
+DROP TABLE merchant_application_submissions CASCADE;
+DROP TABLE buyer_profiles CASCADE;
+DROP TABLE products CASCADE;
+DROP TABLE merchant_stores CASCADE;

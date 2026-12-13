@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import {
   createMerchantApplication,
   createMerchantStore,
+  createMerchantUser,
   findMerchantStore,
   findUserPasswordById,
   hasMerchantStore,
@@ -12,66 +13,123 @@ import {
   updateUserPassword,
 } from "../models/merchantApplicationModel.js";
 import { getMerchantApplicationByUserId } from "../models/merchantApplicationModel.js";
+import { deleteMerchantDocuments, saveMerchantDocument } from "../utils/merchantStorage.js";
 
 // Register Merchant
 export const registerMerchant = async (req, res, next) => {
   const {
-    name,
-    accountType,
+    fullLegalName,
     email,
     phone,
-    category,
-    tradeLicense,
     password,
-    agreed,
+    sellerType,
+    nidNumber,
+    tradeLicenseNumber,
+    infoVerified,
+    sellerAgreementAccepted,
   } = req.body;
 
-  // Check agreement acceptance
-  if (agreed !== true) {
+  // 1. Validate confirmation fields
+  if (infoVerified !== "true" || sellerAgreementAccepted !== "true") {
     return res.status(400).json({
       success: false,
-      message: "You must accept the agreement to register.",
+      message: "Please verify your information and accept the agreement.",
     });
+  }
+
+  // 2. Validate uploaded documents
+  const requiredFiles = ["nidFront", "nidBack", "ownerPhoto", "tradeLicense"];
+
+  for (const field of requiredFiles) {
+    if (!req.files?.[field]?.[0]) {
+      return res.status(400).json({
+        success: false,
+        message: `Missing required document: ${field}.`,
+      });
+    }
   }
 
   let client;
   let transactionStarted = false;
 
+  const savedDocuments = [];
+
   try {
-    // Hash the password
+    if (!process.env.JWT_SECRET) {
+      throw new Error("JWT_SECRET is not configured.");
+    }
+
+    // 3. Hash password
     const passwordHash = await bcrypt.hash(password, 12);
 
-    // Get PostgreSQL connection
+    // 4. Connect to database
     client = await pool.connect();
 
-    // Begin transaction
+    // 5. Start transaction
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // Create merchant and application
-    const result = await createMerchantApplication(
-      client,
-      name,
-      accountType,
+    // 6. Create merchant user
+    const user = await createMerchantUser(client, {
+      fullLegalName,
       email,
       phone,
-      category,
-      tradeLicense,
       passwordHash,
-    );
+    });
 
+    // 7. Save NID front
+    const nidFrontUrl = await saveMerchantDocument(
+      user.id,
+      req.files.nidFront[0],
+    );
+    savedDocuments.push(nidFrontUrl);
+
+    // 8. Save NID back
+    const nidBackUrl = await saveMerchantDocument(
+      user.id,
+      req.files.nidBack[0],
+    );
+    savedDocuments.push(nidBackUrl);
+
+    // 9. Save owner photo
+    const ownerPhotoUrl = await saveMerchantDocument(
+      user.id,
+      req.files.ownerPhoto[0],
+    );
+    savedDocuments.push(ownerPhotoUrl);
+
+    // 10. Save trade license
+    const tradeLicenseDocumentUrl = await saveMerchantDocument(
+      user.id,
+      req.files.tradeLicense[0],
+    );
+    savedDocuments.push(tradeLicenseDocumentUrl);
+
+    // 11. Create merchant application
+    const application = await createMerchantApplication(client, {
+      userId: user.id,
+      sellerType,
+      nidNumber,
+      tradeLicenseNumber,
+      nidFrontUrl,
+      nidBackUrl,
+      ownerPhotoUrl,
+      tradeLicenseDocumentUrl,
+    });
+
+    // 12. Generate JWT before committing
     const token = jwt.sign(
       {
-        role: result.user.role,
+        role: user.role,
       },
       process.env.JWT_SECRET,
       {
-        subject: String(result.user.id),
-        expiresIn: "3h",
+        subject: String(user.id),
+        expiresIn: "10h",
       },
     );
 
-    // Save both inserts
+    // 13. Commit transaction
     await client.query("COMMIT");
     transactionStarted = false;
 
@@ -79,10 +137,11 @@ export const registerMerchant = async (req, res, next) => {
       success: true,
       message: "Merchant application submitted successfully.",
       token,
-      user: result.user,
-      application: result.application,
+      user,
+      application,
     });
   } catch (error) {
+    // 14. Rollback database transaction
     if (client && transactionStarted) {
       try {
         await client.query("ROLLBACK");
@@ -91,11 +150,29 @@ export const registerMerchant = async (req, res, next) => {
       }
     }
 
-    // Duplicate email
+    // 15. Remove uploaded files if registration failed
+    try {
+      await deleteMerchantDocuments(savedDocuments);
+    } catch (cleanupError) {
+      error.cleanupError = cleanupError;
+    }
+
+    // 16. Handle duplicate email
     if (error.code === "23505" && error.constraint === "users_email_key") {
       return res.status(409).json({
         success: false,
         message: "This email is already registered.",
+      });
+    }
+
+    // 17. Handle duplicate NID
+    if (
+      error.code === "23505" &&
+      error.constraint === "merchant_applications_nid_number_key"
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "This NID number is already registered.",
       });
     }
 

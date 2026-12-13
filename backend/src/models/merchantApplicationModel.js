@@ -1,24 +1,9 @@
 import pool from "../config/db.js";
 
-export const createMerchantApplication = async (
-  client,
-  name,
-  accountType,
-  email,
-  phone,
-  category,
-  tradeLicense,
-  passwordHash,
-) => {
-  // Normalize input values
-  const nameNormalization = name.trim();
-  const accountTypeNormalization = accountType.trim();
-  const emailNormalization = email.trim().toLowerCase();
-  const phoneNormalization = phone.trim();
-  const categoryNormalization = category.trim();
-  const tradeLicenseNormalization = tradeLicense.trim();
+// Create Merchant Application Model
+export const createMerchantUser = async (client, merchantData) => {
+  const { fullLegalName, email, phone, passwordHash } = merchantData;
 
-  // Create the new merchant account
   const userQuery = `
     INSERT INTO users (
       full_name,
@@ -26,9 +11,10 @@ export const createMerchantApplication = async (
       mobile_phone,
       password_hash,
       role,
-      agreement_accepted
+      agreement_accepted,
+      agreement_accepted_at
     )
-    VALUES ($1, $2, $3, $4, 'merchant', TRUE)
+    VALUES ($1, $2, $3, $4, 'merchant', TRUE, CURRENT_TIMESTAMP)
     RETURNING
       id,
       full_name,
@@ -39,48 +25,60 @@ export const createMerchantApplication = async (
   `;
 
   const userResult = await client.query(userQuery, [
-    nameNormalization,
-    emailNormalization,
-    phoneNormalization,
+    fullLegalName.trim(),
+    email.trim().toLowerCase(),
+    phone.trim(),
     passwordHash,
   ]);
 
-  const user = userResult.rows[0];
+  return userResult.rows[0];
+};
 
-  // Create the merchant application
+export const createMerchantApplication = async (client, merchantData) => {
+  const {
+    userId,
+    sellerType,
+    nidNumber,
+    nidFrontUrl,
+    nidBackUrl,
+    ownerPhotoUrl,
+    tradeLicenseNumber,
+    tradeLicenseDocumentUrl,
+  } = merchantData;
+
   const applicationQuery = `
     INSERT INTO merchant_applications (
       user_id,
-      seller_account_type,
-      primary_product_category,
+      seller_type,
+      nid_number,
+      nid_front_url,
+      nid_back_url,
+      owner_photo_url,
       trade_license_code,
+      trade_license_document_url,
       status
     )
-    VALUES ($1, $2, $3, $4, 'pending')
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending')
     RETURNING
-       id AS application_id,
+      id AS application_id,
       user_id,
-      seller_account_type,
-      primary_product_category,
-      trade_license_code,
+      seller_type,
       status,
-      created_at;
+      submitted_at;
   `;
 
   const applicationResult = await client.query(applicationQuery, [
-    user.id,
-    accountTypeNormalization,
-    categoryNormalization,
-    tradeLicenseNormalization,
+    userId,
+    sellerType.trim(),
+    nidNumber.trim(),
+    nidFrontUrl,
+    nidBackUrl,
+    ownerPhotoUrl,
+    tradeLicenseNumber.trim(),
+    tradeLicenseDocumentUrl || null,
   ]);
 
-  const application = applicationResult.rows[0];
-
-  // 3. Return both database records
-  return {
-    user,
-    application,
-  };
+  return applicationResult.rows[0];
 };
 
 // Get Merchant Application by User ID
