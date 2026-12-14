@@ -143,9 +143,7 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
     if (trimmedName.length < 4) {
       nextErrors.fullLegalName =
         "Enter your full name (at least 4 characters).";
-    } else if (
-      !/^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u.test(trimmedName)
-    ) {
+    } else if (!/^[A-Za-z]+(?:[ .'\u2019-][A-Za-z]+)*$/.test(trimmedName)) {
       nextErrors.fullLegalName =
         "Name can only contain letters, spaces, apostrophes, and hyphens.";
     }
@@ -159,7 +157,7 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
     }
 
     // Phone
-    if (!/^1[3-9]\d{8}$/.test(bdLocalMobile)) {
+    if (!/[\d]|[^\p{L}\p{N}\s]/u.test(bdLocalMobile)) {
       nextErrors.bdLocalMobile =
         "Enter a valid 10-digit Bangladesh mobile number after +880 (e.g. 1712345678).";
     }
@@ -341,6 +339,7 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
       formData.append("email", email.trim().toLowerCase());
       formData.append("phone", formattedBdPhone);
       formData.append("password", password);
+      formData.append("confirmPassword", confirmPassword);
 
       // 3. Business information
       formData.append("sellerType", sellerType);
