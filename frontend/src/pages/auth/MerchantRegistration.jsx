@@ -43,9 +43,14 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
   const [infoVerified, setInfoVerified] = useState(false);
   const [sellerAgreementAccepted, setSellerAgreementAccepted] = useState(false);
 
+  // Error Handling & Submission State
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+
+  // Check Email Availability
+  const [isCheckingEmail, setIsCheckingEmail] = useState(false);
+  const [emailAvailability, setEmailAvailability] = useState(null);
 
   const previewUrlsRef = useRef([]);
 
@@ -230,13 +235,58 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleAdvanceStep = () => {
-    if (merchantStep === 1) {
-      if (validateAccountStep()) setMerchantStep(2);
-      return;
+  // Check Email and Nid Availability
+  const checkEmailAvailability = async () => {
+    try {
+      setIsCheckingEmail(true);
+
+      const response = await axios.get(
+        "http://localhost:3000/api/auth/check-email",
+        {
+          params: { email: email.trim().toLowerCase() },
+        },
+      );
+
+      if (response.data.available === false) {
+        setErrors((prev) => ({
+          ...prev,
+          email: "This email is already registered.",
+        }));
+        return false;
+      }
+
+      clearError("email");
+      return true;
+    } catch (error) {
+      setErrors((prev) => ({
+        ...prev,
+        email: "Unable to verify email. Please try again.",
+      }));
+      return false;
+    } finally {
+      setIsCheckingEmail(false);
     }
+  };
+
+  const handleAdvanceStep = async () => {
+    if (merchantStep === 1) {
+      if (!validateAccountStep()) return;
+
+      setIsCheckingEmail(true);
+
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+
+      const isAvailable = await checkEmailAvailability();
+
+      if (!isAvailable) return;
+
+      setMerchantStep(2);
+    }
+
     if (merchantStep === 2) {
-      if (validateIdentityAndBusinessStep()) setMerchantStep(3);
+      if (validateIdentityAndBusinessStep()) {
+        setMerchantStep(3);
+      }
     }
   };
 
@@ -248,14 +298,7 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
       return;
     }
     if (merchantStep === 1 && targetStep >= 2) {
-      if (!validateAccountStep()) return;
-      if (targetStep === 2) {
-        setMerchantStep(2);
-        return;
-      }
-      if (targetStep === 3 && validateIdentityAndBusinessStep()) {
-        setMerchantStep(3);
-      }
+      handleAdvanceStep();
       return;
     }
     if (merchantStep === 2 && targetStep === 3) {
@@ -723,10 +766,12 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
                         <label className="block font-semibold text-on-surface mb-1.5">
                           Email Address <span className="text-error">*</span>
                         </label>
+
                         <div className="relative flex items-center">
                           <span className="material-symbols-outlined absolute left-3 text-outline text-base pointer-events-none">
                             mail
                           </span>
+
                           <input
                             type="email"
                             required
@@ -734,6 +779,8 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
                             aria-invalid={Boolean(errors.email)}
                             onChange={(e) => {
                               setEmail(e.target.value);
+                              setEmailAvailability(null);
+                              setIsCheckingEmail(false);
                               clearError("email");
                             }}
                             placeholder="merchant@company.com"
@@ -744,6 +791,27 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
                             }`}
                           />
                         </div>
+
+                        {isCheckingEmail && (
+                          <p className="mt-1.5 flex items-center gap-1 text-[11px] text-on-surface-variant">
+                            <span className="material-symbols-outlined text-sm animate-spin">
+                              progress_activity
+                            </span>
+                            Checking email availability...
+                          </p>
+                        )}
+
+                        {!isCheckingEmail &&
+                          emailAvailability === true &&
+                          !errors.email && (
+                            <p className="mt-1.5 flex items-center gap-1 text-[11px] text-emerald-600">
+                              <span className="material-symbols-outlined text-sm">
+                                check_circle
+                              </span>
+                              Email address is available.
+                            </p>
+                          )}
+
                         {errors.email && (
                           <p
                             role="alert"
@@ -929,12 +997,25 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
                       <button
                         type="button"
                         onClick={handleAdvanceStep}
-                        className="w-full sm:w-auto min-h-[46px] px-6 py-3 bg-primary hover:bg-primary-container text-on-primary rounded-xl font-semibold text-xs sm:text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap shadow-xs"
+                        className="w-full sm:w-auto min-h-[46px] px-6 py-3 bg-primary hover:bg-primary-container text-on-primary rounded-xl font-semibold text-xs sm:text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
                       >
-                        <span>Continue to Identity &amp; Business Docs</span>
-                        <span className="material-symbols-outlined text-base">
-                          arrow_forward
-                        </span>
+                        {isCheckingEmail ? (
+                          <>
+                            <span className="material-symbols-outlined animate-spin">
+                              progress_activity
+                            </span>
+                            Checking Email...
+                          </>
+                        ) : (
+                          <>
+                            <span>
+                              Continue to Identity &amp; Business Docs
+                            </span>
+                            <span className="material-symbols-outlined">
+                              arrow_forward
+                            </span>
+                          </>
+                        )}
                       </button>
                     </div>
                   </div>
