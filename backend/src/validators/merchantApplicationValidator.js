@@ -4,9 +4,12 @@ import {
   normalizePhone,
 } from "../services/phoneNumberNormalization.js";
 
-const nameRegex = /^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u;
+const nameRegex = /^[A-Za-z]+(?:[ .'\u2019-][A-Za-z]+)*$/;
+const passwordNumberSymbolRegex = /[\d\W_]/;
 
-const passwordCharacterRegex = /[\d]|[^\p{L}\p{N}\s]/u;
+const nidRegex = /^(?:\d{10}|\d{13}|\d{17})$/;
+
+const tradeLicenseRegex = /^(?=.*\d)[A-Za-z0-9/-]{5,32}$/;
 
 const validSellerTypes = [
   "retailer",
@@ -19,7 +22,7 @@ const validSellerTypes = [
 ];
 
 // Merchant Registration Validator
-export const merchantApplicationValidator = [
+export const merchantRegistrationValidation = [
   // Full Legal Name
   body("fullLegalName")
     .isString()
@@ -39,23 +42,20 @@ export const merchantApplicationValidator = [
 
   // Email
   body("email")
-    .isString()
-    .withMessage("Email must be a string.")
-    .bail()
     .trim()
     .notEmpty()
     .withMessage("Email is required.")
     .bail()
+    .isLength({ max: 200 })
+    .withMessage("Email is too long.")
+    .bail()
     .isEmail()
     .withMessage("Please enter a valid email address.")
     .bail()
-    .normalizeEmail(),
+    .customSanitizer((value) => value.toLowerCase()),
 
   // Bangladesh Mobile Number
   body("phone")
-    .isString()
-    .withMessage("Phone must be a string.")
-    .bail()
     .trim()
     .notEmpty()
     .withMessage("Phone number is required.")
@@ -66,9 +66,6 @@ export const merchantApplicationValidator = [
 
   // Seller Type
   body("sellerType")
-    .isString()
-    .withMessage("Seller type must be a string.")
-    .bail()
     .trim()
     .notEmpty()
     .withMessage("Seller type is required.")
@@ -78,35 +75,26 @@ export const merchantApplicationValidator = [
 
   // NID Number
   body("nidNumber")
-    .isString()
-    .withMessage("NID number must be a string.")
-    .bail()
     .trim()
     .notEmpty()
     .withMessage("NID number is required.")
     .bail()
-    .matches(/^(?:\d{10}|\d{13}|\d{17})$/)
-    .withMessage("Enter a valid 10, 13, or 17 digit NID number."),
+    .matches(nidRegex)
+    .withMessage("Enter a valid 10, 13, or 17-digit NID number."),
 
   // Trade License Number
   body("tradeLicenseNumber")
-    .isString()
-    .withMessage("Trade license number must be a string.")
-    .bail()
     .trim()
     .notEmpty()
     .withMessage("Trade license number is required.")
     .bail()
-    .matches(/^[A-Za-z0-9]{5,30}$/)
+    .matches(tradeLicenseRegex)
     .withMessage(
-      "Trade license number must contain 5 to 30 letters or numbers.",
+      "Enter a valid Trade License number (5-32 characters, including at least one digit).",
     ),
 
   // Password
   body("password")
-    .isString()
-    .withMessage("Password must be a string.")
-    .bail()
     .notEmpty()
     .withMessage("Password is required.")
     .bail()
@@ -119,8 +107,19 @@ export const merchantApplicationValidator = [
     .matches(/[a-z]/)
     .withMessage("Password must contain at least one lowercase letter.")
     .bail()
-    .matches(passwordCharacterRegex)
-    .withMessage("Password must contain at least one number or symbol."),
+    .matches(passwordNumberSymbolRegex)
+    .withMessage("Password must contain at least one number or symbol.")
+    .bail()
+    .custom((value) => Buffer.byteLength(value, "utf8") <= 72)
+    .withMessage("Password is too long."),
+
+  // Confirm Password
+  body("confirmPassword")
+    .notEmpty()
+    .withMessage("Please confirm your password.")
+    .bail()
+    .custom((value, { req }) => value === req.body.password)
+    .withMessage("Passwords do not match."),
 
   // Information Confirmation
   body("infoVerified")
@@ -133,82 +132,82 @@ export const merchantApplicationValidator = [
     .withMessage("You must accept the seller agreement."),
 ];
 
-// Merchant Profile Updated Validator
+// // Merchant Profile Updated Validator
 
-export const updateProfileValidation = [
-  body("owner_name")
-    .optional()
-    .isString()
-    .withMessage("Name must be a string.")
-    .bail()
-    .trim()
-    .notEmpty()
-    .withMessage("Name cannot be empty.")
-    .bail()
-    .isLength({ min: 4 })
-    .withMessage("Name must be at least 4 characters.")
-    .bail()
-    .matches(nameRegex)
-    .withMessage(
-      "Name can only contain letters, spaces, apostrophes, and hyphens.",
-    ),
+// export const updateProfileValidation = [
+//   body("owner_name")
+//     .optional()
+//     .isString()
+//     .withMessage("Name must be a string.")
+//     .bail()
+//     .trim()
+//     .notEmpty()
+//     .withMessage("Name cannot be empty.")
+//     .bail()
+//     .isLength({ min: 4 })
+//     .withMessage("Name must be at least 4 characters.")
+//     .bail()
+//     .matches(nameRegex)
+//     .withMessage(
+//       "Name can only contain letters, spaces, apostrophes, and hyphens.",
+//     ),
 
-  body("phone")
-    .optional()
-    .isString()
-    .withMessage("Phone must be a string.")
-    .bail()
-    .trim()
-    .notEmpty()
-    .withMessage("Phone cannot be empty.")
-    .bail()
-    .matches(/^\+?[\d\s-]+$/)
-    .withMessage("Enter a valid Bangladesh mobile number.")
-    .bail()
-    .customSanitizer(normalizePhone)
-    .custom(isValidBDPhone)
-    .withMessage("Enter a valid Bangladesh mobile number."),
-];
+//   body("phone")
+//     .optional()
+//     .isString()
+//     .withMessage("Phone must be a string.")
+//     .bail()
+//     .trim()
+//     .notEmpty()
+//     .withMessage("Phone cannot be empty.")
+//     .bail()
+//     .matches(/^\+?[\d\s-]+$/)
+//     .withMessage("Enter a valid Bangladesh mobile number.")
+//     .bail()
+//     .customSanitizer(normalizePhone)
+//     .custom(isValidBDPhone)
+//     .withMessage("Enter a valid Bangladesh mobile number."),
+// ];
 
-// Update Password Validator
+// // Update Password Validator
 
-export const updatePasswordValidation = [
-  body("currentPassword")
-    .isString()
-    .withMessage("Current password must be a string.")
-    .bail()
-    .notEmpty()
-    .withMessage("Current password is required."),
+// export const updatePasswordValidation = [
+//   body("currentPassword")
+//     .isString()
+//     .withMessage("Current password must be a string.")
+//     .bail()
+//     .notEmpty()
+//     .withMessage("Current password is required."),
 
-  body("newPassword")
-    .isString()
-    .withMessage("Password must be a string.")
-    .bail()
-    .notEmpty()
-    .withMessage("New password is required.")
-    .bail()
-    .isLength({ min: 8 })
-    .withMessage("Password must be at least 8 characters long.")
-    .bail()
-    .matches(/[A-Z]/)
-    .withMessage("Password must contain at least one uppercase letter.")
-    .bail()
-    .matches(/[a-z]/)
-    .withMessage("Password must contain at least one lowercase letter.")
-    .bail()
-    .matches(passwordCharacterRegex)
-    .withMessage("Password must contain at least one number or symbol.")
-    .bail()
-    .custom((value, { req }) => value !== req.body.currentPassword)
-    .withMessage("New password must be different from current password."),
+//   body("newPassword")
+//     .isString()
+//     .withMessage("Password must be a string.")
+//     .bail()
+//     .notEmpty()
+//     .withMessage("New password is required.")
+//     .bail()
+//     .isLength({ min: 8 })
+//     .withMessage("Password must be at least 8 characters long.")
+//     .bail()
+//     .matches(/[A-Z]/)
+//     .withMessage("Password must contain at least one uppercase letter.")
+//     .bail()
+//     .matches(/[a-z]/)
+//     .withMessage("Password must contain at least one lowercase letter.")
+//     .bail()
+//     .matches(passwordCharacterRegex)
+//     .withMessage("Password must contain at least one number or symbol.")
+//     .bail()
+//     .custom((value, { req }) => value !== req.body.currentPassword)
+//     .withMessage("New password must be different from current password."),
 
-  body("confirmPassword")
-    .isString()
-    .withMessage("Confirmation password must be a string.")
-    .bail()
-    .notEmpty()
-    .withMessage("Please confirm your new password.")
-    .bail()
-    .custom((value, { req }) => value === req.body.newPassword)
-    .withMessage("Passwords do not match."),
-];
+//   body("confirmPassword")
+//     .isString()
+//     .withMessage("Confirmation password must be a string.")
+//     .bail()
+//     .notEmpty()
+//     .withMessage("Please confirm your new password.")
+//     .bail()
+//     .custom((value, { req }) => value === req.body.newPassword)
+//     .withMessage("Passwords do not match."),
+// ];

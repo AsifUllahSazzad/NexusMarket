@@ -35,19 +35,22 @@ export const createMerchantUser = async (client, merchantData) => {
 };
 
 export const createMerchantApplication = async (client, merchantData) => {
+  console.log(merchantData);
   const {
     userId,
     sellerType,
     nidNumber,
+    tradeLicenseNumber,
     nidFrontUrl,
     nidBackUrl,
     ownerPhotoUrl,
-    tradeLicenseNumber,
     tradeLicenseDocumentUrl,
   } = merchantData;
 
+  console.log("Creating merchant application for userId:", userId);
+
   const applicationQuery = `
-    INSERT INTO merchant_applications (
+     INSERT INTO merchant_applications (
       user_id,
       seller_type,
       nid_number,
@@ -77,6 +80,8 @@ export const createMerchantApplication = async (client, merchantData) => {
     tradeLicenseNumber.trim(),
     tradeLicenseDocumentUrl || null,
   ]);
+
+  console.log("Done");
 
   return applicationResult.rows[0];
 };

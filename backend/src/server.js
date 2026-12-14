@@ -6,9 +6,6 @@ import pool from "./config/db.js";
 import healthRoute from "./routes/health.routes.js";
 import validationRoute from "./routes/validation.routes.js";
 import authRoute from "./routes/auth.routes.js";
-import adminRoute from "./routes/admin.routes.js";
-import merchantRoute from "./routes/merchant.routes.js";
-import productRoute from "./routes/product.routes.js";
 
 import { errorHandler } from "./middleware/error.middleware.js";
 import { notFound } from "./middleware/not-found.middleware.js";
@@ -78,13 +75,13 @@ app.use("/api/validation", validationRoute);
 app.use("/api/auth", authRoute);
 
 // Admin
-app.use("/api/admin", adminRoute);
+// app.use("/api/admin", adminRoute);
 
 // Merchant
-app.use("/api/merchant", merchantRoute);
+// app.use("/api/merchant", merchantRoute);
 
 // Merchant-Product
-app.use("/api/merchant/products", productRoute);
+// app.use("/api/merchant/products", productRoute);
 
 /* ======================================
  5. ERROR HANDLING

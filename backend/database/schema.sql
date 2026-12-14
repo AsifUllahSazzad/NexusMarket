@@ -28,6 +28,9 @@ CREATE TABLE users (
             (agreement_accepted = TRUE AND agreement_accepted_at IS NOT NULL)
         )
 );
+
+CREATE UNIQUE INDEX users_email_lower_unique
+ON users (LOWER(email));
 -- -------------------------------
 
 -- Merchant Application

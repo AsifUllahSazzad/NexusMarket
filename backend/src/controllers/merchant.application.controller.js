@@ -3,17 +3,43 @@ import pool from "../config/db.js";
 import jwt from "jsonwebtoken";
 import {
   createMerchantApplication,
-  createMerchantStore,
   createMerchantUser,
-  findMerchantStore,
-  findUserPasswordById,
-  hasMerchantStore,
-  resubmitMerchantApplication,
-  updateProfileModel,
-  updateUserPassword,
 } from "../models/merchantApplicationModel.js";
-import { getMerchantApplicationByUserId } from "../models/merchantApplicationModel.js";
-import { deleteMerchantDocuments, saveMerchantDocument } from "../utils/merchantStorage.js";
+import {
+  deleteMerchantDocuments,
+  saveMerchantDocument,
+} from "../utils/merchantStorage.js";
+
+// Check email is exists
+export const checkEmailAvailability = async (req, res) => {
+  try {
+    const email = req.query.email?.trim().toLowerCase();
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: "Email is required.",
+      });
+    }
+
+    const result = await pool.query(
+      `SELECT id FROM users WHERE LOWER(email) = $1 LIMIT 1`,
+      [email],
+    );
+
+    return res.status(200).json({
+      success: true,
+      available: result.rowCount === 0,
+    });
+  } catch (error) {
+    console.error("Check Email Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to check email availability.",
+    });
+  }
+};
 
 // Register Merchant
 export const registerMerchant = async (req, res, next) => {
@@ -28,6 +54,8 @@ export const registerMerchant = async (req, res, next) => {
     infoVerified,
     sellerAgreementAccepted,
   } = req.body;
+
+  console.log("Before");
 
   // 1. Validate confirmation fields
   if (infoVerified !== "true" || sellerAgreementAccepted !== "true") {
@@ -105,6 +133,8 @@ export const registerMerchant = async (req, res, next) => {
     );
     savedDocuments.push(tradeLicenseDocumentUrl);
 
+    console.log("Before Application Creation");
+
     // 11. Create merchant application
     const application = await createMerchantApplication(client, {
       userId: user.id,
@@ -116,6 +146,8 @@ export const registerMerchant = async (req, res, next) => {
       ownerPhotoUrl,
       tradeLicenseDocumentUrl,
     });
+
+    console.log("After");
 
     // 12. Generate JWT before committing
     const token = jwt.sign(
@@ -185,321 +217,321 @@ export const registerMerchant = async (req, res, next) => {
 };
 
 // Get Merchant Profile and Application
-export const getMyMerchantApplication = async (req, res) => {
-  try {
-    const userId = req.user.id;
+// export const getMyMerchantApplication = async (req, res) => {
+//   try {
+//     const userId = req.user.id;
 
-    const application = await getMerchantApplicationByUserId(userId);
+//     const application = await getMerchantApplicationByUserId(userId);
 
-    if (!application) {
-      return res.status(404).json({
-        success: false,
-        message: "Merchant application not found.",
-      });
-    }
+//     if (!application) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Merchant application not found.",
+//       });
+//     }
 
-    return res.status(200).json({
-      success: true,
-      application,
-    });
-  } catch (error) {
-    console.error("Get merchant application error:", error);
+//     return res.status(200).json({
+//       success: true,
+//       application,
+//     });
+//   } catch (error) {
+//     console.error("Get merchant application error:", error);
 
-    return res.status(500).json({
-      success: false,
-      message: "Internal server error.",
-    });
-  }
-};
+//     return res.status(500).json({
+//       success: false,
+//       message: "Internal server error.",
+//     });
+//   }
+// };
 
-// Resubmit Merchant Application
-export const resubmitMerchantApplicationController = async (req, res, next) => {
-  try {
-    // 1. Get authenticated user's ID
-    const userId = req.user.id;
+// // Resubmit Merchant Application
+// export const resubmitMerchantApplicationController = async (req, res, next) => {
+//   try {
+//     // 1. Get authenticated user's ID
+//     const userId = req.user.id;
 
-    // 2. Get application ID from URL
-    const { applicationId } = req.params;
+//     // 2. Get application ID from URL
+//     const { applicationId } = req.params;
 
-    // 3. Get submitted form data
-    const {
-      ownerName,
-      accountType,
-      category,
-      tradeLicense,
-      phone,
-      complianceNote,
-    } = req.body;
+//     // 3. Get submitted form data
+//     const {
+//       ownerName,
+//       accountType,
+//       category,
+//       tradeLicense,
+//       phone,
+//       complianceNote,
+//     } = req.body;
 
-    // 4. Basic validation
-    if (!ownerName || !accountType || !category || !tradeLicense || !phone) {
-      return res.status(400).json({
-        success: false,
-        message: "All fields are required.",
-      });
-    }
+//     // 4. Basic validation
+//     if (!ownerName || !accountType || !category || !tradeLicense || !phone) {
+//       return res.status(400).json({
+//         success: false,
+//         message: "All fields are required.",
+//       });
+//     }
 
-    if (
-      !Number.isSafeInteger(Number(applicationId)) ||
-      Number(applicationId) <= 0
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid application ID.",
-      });
-    }
+//     if (
+//       !Number.isSafeInteger(Number(applicationId)) ||
+//       Number(applicationId) <= 0
+//     ) {
+//       return res.status(400).json({
+//         success: false,
+//         message: "Invalid application ID.",
+//       });
+//     }
 
-    // 5. Call model
-    const result = await resubmitMerchantApplication(userId, applicationId, {
-      ownerName,
-      accountType,
-      category,
-      tradeLicense,
-      phone,
-      complianceNote,
-    });
+//     // 5. Call model
+//     const result = await resubmitMerchantApplication(userId, applicationId, {
+//       ownerName,
+//       accountType,
+//       category,
+//       tradeLicense,
+//       phone,
+//       complianceNote,
+//     });
 
-    // 6. Send successful response
-    return res.status(200).json({
-      success: true,
-      message: "Merchant application resubmitted successfully.",
-      application: result.application,
-      version: result.version,
-    });
-  } catch (error) {
-    console.error("Merchant resubmission error:", error);
-    next(error);
-  }
-};
+//     // 6. Send successful response
+//     return res.status(200).json({
+//       success: true,
+//       message: "Merchant application resubmitted successfully.",
+//       application: result.application,
+//       version: result.version,
+//     });
+//   } catch (error) {
+//     console.error("Merchant resubmission error:", error);
+//     next(error);
+//   }
+// };
 
-// Create Merchant Store
-export const postMerchantStore = async (req, res) => {
-  try {
-    // Get authenticated merchant ID
-    const merchantId = req.user?.id;
+// // Create Merchant Store
+// export const postMerchantStore = async (req, res) => {
+//   try {
+//     // Get authenticated merchant ID
+//     const merchantId = req.user?.id;
 
-    if (!merchantId) {
-      return res.status(401).json({
-        success: false,
-        message: "Authentication required.",
-      });
-    }
+//     if (!merchantId) {
+//       return res.status(401).json({
+//         success: false,
+//         message: "Authentication required.",
+//       });
+//     }
 
-    // Normalize request data
-    const storeProfileData = {
-      storeBanner: req.body.storeBanner?.trim() || "",
-      storeLogo: req.body.storeLogo?.trim() || "",
-      storeName: req.body.storeName?.trim() || "",
-      handle: req.body.handle?.trim() || req.body.handle?.toLowerCase() || "",
-      tagline: req.body.tagline?.trim() || "",
-      description: req.body.description?.trim() || "",
-      email: req.body.email?.trim().toLowerCase() || "",
-      phone: req.body.phone?.trim() || "",
-      supportHours:
-        req.body.supportHours?.trim() || "Sat – Thu, 9:00 AM – 8:00 PM BST",
-      address: req.body.address?.trim() || "",
-      city: req.body.city?.trim() || "",
-      postalCode: req.body.postalCode?.trim() || "",
-    };
+//     // Normalize request data
+//     const storeProfileData = {
+//       storeBanner: req.body.storeBanner?.trim() || "",
+//       storeLogo: req.body.storeLogo?.trim() || "",
+//       storeName: req.body.storeName?.trim() || "",
+//       handle: req.body.handle?.trim() || req.body.handle?.toLowerCase() || "",
+//       tagline: req.body.tagline?.trim() || "",
+//       description: req.body.description?.trim() || "",
+//       email: req.body.email?.trim().toLowerCase() || "",
+//       phone: req.body.phone?.trim() || "",
+//       supportHours:
+//         req.body.supportHours?.trim() || "Sat – Thu, 9:00 AM – 8:00 PM BST",
+//       address: req.body.address?.trim() || "",
+//       city: req.body.city?.trim() || "",
+//       postalCode: req.body.postalCode?.trim() || "",
+//     };
 
-    //  Check whether merchant already has a store
-    const existingStore = await findMerchantStore(merchantId);
+//     //  Check whether merchant already has a store
+//     const existingStore = await findMerchantStore(merchantId);
 
-    if (existingStore) {
-      return res.status(409).json({
-        success: false,
-        message: "You have already created a store.",
-      });
-    }
+//     if (existingStore) {
+//       return res.status(409).json({
+//         success: false,
+//         message: "You have already created a store.",
+//       });
+//     }
 
-    // Create merchant store
-    const newStore = await createMerchantStore(merchantId, storeProfileData);
+//     // Create merchant store
+//     const newStore = await createMerchantStore(merchantId, storeProfileData);
 
-    // Send response
-    return res.status(201).json({
-      success: true,
-      message: "Your store has been created successfully.",
-      storeProfile: newStore,
-    });
-  } catch (error) {
-    console.error("Create merchant store error:", error);
+//     // Send response
+//     return res.status(201).json({
+//       success: true,
+//       message: "Your store has been created successfully.",
+//       storeProfile: newStore,
+//     });
+//   } catch (error) {
+//     console.error("Create merchant store error:", error);
 
-    // Handle duplicate database constraints
-    if (error.code === "23505") {
-      if (error.constraint?.includes("store_handle")) {
-        return res.status(409).json({
-          success: false,
-          message: "This store handle is already taken.",
-          errors: {
-            handle: "Please choose another store handle.",
-          },
-        });
-      }
+//     // Handle duplicate database constraints
+//     if (error.code === "23505") {
+//       if (error.constraint?.includes("store_handle")) {
+//         return res.status(409).json({
+//           success: false,
+//           message: "This store handle is already taken.",
+//           errors: {
+//             handle: "Please choose another store handle.",
+//           },
+//         });
+//       }
 
-      if (error.constraint?.includes("merchant_id")) {
-        return res.status(409).json({
-          success: false,
-          message: "You already have a store.",
-        });
-      }
-    }
+//       if (error.constraint?.includes("merchant_id")) {
+//         return res.status(409).json({
+//           success: false,
+//           message: "You already have a store.",
+//         });
+//       }
+//     }
 
-    return res.status(500).json({
-      success: false,
-      message: "Something went wrong while creating your store.",
-    });
-  }
-};
+//     return res.status(500).json({
+//       success: false,
+//       message: "Something went wrong while creating your store.",
+//     });
+//   }
+// };
 
-// Get Single Merchant Store
-export const getMerchantStore = async (req, res) => {
-  try {
-    const merchantId = req.user?.id;
+// // Get Single Merchant Store
+// export const getMerchantStore = async (req, res) => {
+//   try {
+//     const merchantId = req.user?.id;
 
-    // Ensure authenticated merchant ID exists
-    if (!merchantId) {
-      return res.status(401).json({
-        success: false,
-        message: "Authentication required.",
-      });
-    }
+//     // Ensure authenticated merchant ID exists
+//     if (!merchantId) {
+//       return res.status(401).json({
+//         success: false,
+//         message: "Authentication required.",
+//       });
+//     }
 
-    const hasStore = await hasMerchantStore(merchantId);
+//     const hasStore = await hasMerchantStore(merchantId);
 
-    return res.status(200).json({
-      success: true,
-      hasStore,
-      message: hasStore
-        ? "Merchant store already exists."
-        : "Merchant store does not exist.",
-    });
-  } catch (error) {
-    console.error("Get merchant store error:", error);
+//     return res.status(200).json({
+//       success: true,
+//       hasStore,
+//       message: hasStore
+//         ? "Merchant store already exists."
+//         : "Merchant store does not exist.",
+//     });
+//   } catch (error) {
+//     console.error("Get merchant store error:", error);
 
-    return res.status(500).json({
-      success: false,
-      message:
-        "An unexpected error occurred while checking the merchant store.",
-    });
-  }
-};
+//     return res.status(500).json({
+//       success: false,
+//       message:
+//         "An unexpected error occurred while checking the merchant store.",
+//     });
+//   }
+// };
 
-// Update user profile (name or phone)
-export const updateUserProfile = async (req, res) => {
-  try {
-    const userId = req.user.id;
+// // Update user profile (name or phone)
+// export const updateUserProfile = async (req, res) => {
+//   try {
+//     const userId = req.user.id;
 
-    const { owner_name, phone } = req.body;
+//     const { owner_name, phone } = req.body;
 
-    if (owner_name === undefined && phone === undefined) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide at least one field to update.",
-      });
-    }
+//     if (owner_name === undefined && phone === undefined) {
+//       return res.status(400).json({
+//         success: false,
+//         message: "Please provide at least one field to update.",
+//       });
+//     }
 
-    const updatedUser = await updateProfileModel(userId, owner_name, phone);
+//     const updatedUser = await updateProfileModel(userId, owner_name, phone);
 
-    if (!updatedUser) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found.",
-      });
-    }
+//     if (!updatedUser) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "User not found.",
+//       });
+//     }
 
-    return res.status(200).json({
-      success: true,
-      message: "Profile updated successfully.",
-      user: updatedUser,
-    });
-  } catch (error) {
-    console.error("Update profile error:", error);
+//     return res.status(200).json({
+//       success: true,
+//       message: "Profile updated successfully.",
+//       user: updatedUser,
+//     });
+//   } catch (error) {
+//     console.error("Update profile error:", error);
 
-    return res.status(500).json({
-      success: false,
-      message: "Failed to update profile.",
-    });
-  }
-};
+//     return res.status(500).json({
+//       success: false,
+//       message: "Failed to update profile.",
+//     });
+//   }
+// };
 
-// Update user password
-export const updateMerchantPassword = async (req, res) => {
-  try {
-    const userId = req.user.id;
+// // Update user password
+// export const updateMerchantPassword = async (req, res) => {
+//   try {
+//     const userId = req.user.id;
 
-    /*
-    currentPassword: 'Sazzad1',
-  newPassword: 'Sazzad123',
-  confirmPassword: 'Sazzad123'
-    */
+//     /*
+//     currentPassword: 'Sazzad1',
+//   newPassword: 'Sazzad123',
+//   confirmPassword: 'Sazzad123'
+//     */
 
-    const { currentPassword, newPassword } = req.body;
+//     const { currentPassword, newPassword } = req.body;
 
-    // Find user's existing password hash
-    const user = await findUserPasswordById(userId);
+//     // Find user's existing password hash
+//     const user = await findUserPasswordById(userId);
 
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found.",
-      });
-    }
+//     if (!user) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "User not found.",
+//       });
+//     }
 
-    // Verify current password
-    const isPasswordValid = await bcrypt.compare(
-      currentPassword,
-      user.password_hash,
-    );
+//     // Verify current password
+//     const isPasswordValid = await bcrypt.compare(
+//       currentPassword,
+//       user.password_hash,
+//     );
 
-    if (!isPasswordValid) {
-      return res.status(401).json({
-        success: false,
-        message: "Current password is incorrect.",
-      });
-    }
+//     if (!isPasswordValid) {
+//       return res.status(401).json({
+//         success: false,
+//         message: "Current password is incorrect.",
+//       });
+//     }
 
-    // Prevent using the same password again
-    const isSamePassword = await bcrypt.compare(
-      newPassword,
-      user.password_hash,
-    );
+//     // Prevent using the same password again
+//     const isSamePassword = await bcrypt.compare(
+//       newPassword,
+//       user.password_hash,
+//     );
 
-    if (isSamePassword) {
-      return res.status(400).json({
-        success: false,
-        message: "New password must be different from current password.",
-      });
-    }
+//     if (isSamePassword) {
+//       return res.status(400).json({
+//         success: false,
+//         message: "New password must be different from current password.",
+//       });
+//     }
 
-    // Hash new password
-    const saltRounds = 12;
+//     // Hash new password
+//     const saltRounds = 12;
 
-    const newPasswordHash = await bcrypt.hash(newPassword, saltRounds);
+//     const newPasswordHash = await bcrypt.hash(newPassword, saltRounds);
 
-    // Update database
-    const updatedUser = await updateUserPassword(userId, newPasswordHash);
+//     // Update database
+//     const updatedUser = await updateUserPassword(userId, newPasswordHash);
 
-    if (!updatedUser) {
-      return res.status(500).json({
-        success: false,
-        message: "Failed to update password.",
-      });
-    }
+//     if (!updatedUser) {
+//       return res.status(500).json({
+//         success: false,
+//         message: "Failed to update password.",
+//       });
+//     }
 
-    // Send response
-    return res.status(200).json({
-      success: true,
-      message: "Password updated successfully.",
-      data: {
-        passwordChangedAt: updatedUser.password_changed_at,
-      },
-    });
-  } catch (error) {
-    console.error("Update merchant password error:", error);
+//     // Send response
+//     return res.status(200).json({
+//       success: true,
+//       message: "Password updated successfully.",
+//       data: {
+//         passwordChangedAt: updatedUser.password_changed_at,
+//       },
+//     });
+//   } catch (error) {
+//     console.error("Update merchant password error:", error);
 
-    return res.status(500).json({
-      success: false,
-      message: "Internal server error.",
-    });
-  }
-};
+//     return res.status(500).json({
+//       success: false,
+//       message: "Internal server error.",
+//     });
+//   }
+// };
