@@ -5,17 +5,16 @@ import {
   PasswordStrengthMeter,
   DocumentUploadField,
   getFileNameFromUrl,
-  formatSellerType,
 } from "../auth/RegistrationShared";
 
 const SELLER_TYPES = {
-  retailer: "Retailer / Reseller",
-  wholesaler: "Wholesaler",
-  manufacturer: "Manufacturer",
-  brand_owner: "Brand Owner",
-  distributor: "Authorized Distributor / Dealer",
-  importer: "Importer",
-  other: "Other",
+  "Retailer / Reseller": "Retailer / Reseller",
+  Wholesaler: "Wholesaler",
+  Manufacturer: "Manufacturer",
+  "Brand Owner": "Brand Owner",
+  "Authorized Distributor / Dealer": "Authorized Distributor / Dealer",
+  Importer: "Importer",
+  Other: "Other",
 };
 
 const buildInitialFile = (name, defaultName) => {
@@ -156,6 +155,7 @@ export const MerchantRejected = ({
     }
 
     setter({
+      file,
       name: file.name,
       size: file.size,
       type: file.type,
@@ -408,7 +408,7 @@ export const MerchantRejected = ({
       icon: "calendar_today",
       label: "Submitted Date",
       value: submittedDate,
-      subvalue: formatSellerType(application.sellerType),
+      subvalue: application.sellerType,
     },
     {
       index: "03",

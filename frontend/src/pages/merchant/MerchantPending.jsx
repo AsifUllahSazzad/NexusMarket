@@ -190,15 +190,8 @@ export const MerchantPending = ({
   const activeStageObj =
     verificationSteps[activeStageNumber - 1] || verificationSteps[1];
 
-  const formatSellerType = (value) => {
-    if (!value) return "";
-    return String(value)
-      .replace(/[-_]+/g, " ") // hyphen/underscore -> space
-      .trim()
-      .replace(/\s+/g, " ") // collapse extra spaces
-      .toLowerCase()
-      .replace(/\b\w/g, (char) => char.toUpperCase()); // capitalize each word
-  };
+
+console.log(application.sellerType)
 
   const applicationInfoCards = [
     {
@@ -214,7 +207,7 @@ export const MerchantPending = ({
       icon: "calendar_today",
       label: "Submitted Date",
       value: submittedDate,
-      subvalue: formatSellerType(application.sellerType),
+      subvalue: application.sellerType,
     },
     {
       index: "03",
@@ -245,7 +238,7 @@ export const MerchantPending = ({
     },
     {
       label: "Account Classification",
-      value: formatSellerType(application.sellerType),
+      value: application.sellerType,
     },
     {
       label: "NID Number",

@@ -17,19 +17,6 @@ export const normalizeBdDigits = (rawValue) => {
   return digits.slice(0, 10);
 };
 
-export const formatSellerType = (type) =>
-  typeof type === "string"
-    ? type
-        .replace(/\s*\(.*?\)\s*/g, "") // removes any "(Brand Owner)" part
-        .replace(/[-_]+/g, " ") // brand-owner -> brand owner
-        .trim()
-        .split(/\s+/)
-        .map(
-          (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
-        )
-        .join(" ")
-    : "";
-
 export const getFileNameFromUrl = (url) => {
   if (!url || typeof url !== "string") return "";
   const clean = url.split("?")[0].split("#")[0]; // drop query/hash

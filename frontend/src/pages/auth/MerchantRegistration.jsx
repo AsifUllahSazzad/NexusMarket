@@ -9,13 +9,13 @@ import axios from "axios";
 import { useNavigate } from "react-router";
 
 const SELLER_TYPES = {
-  retailer: "Retailer / Reseller",
-  wholesaler: "Wholesaler",
-  manufacturer: "Manufacturer",
-  brand_owner: "Brand Owner",
-  distributor: "Authorized Distributor / Dealer",
-  importer: "Importer",
-  other: "Other",
+  "Retailer / Reseller": "Retailer / Reseller",
+  Wholesaler: "Wholesaler",
+  Manufacturer: "Manufacturer",
+  "Brand Owner": "Brand Owner",
+  "Authorized Distributor / Dealer": "Authorized Distributor / Dealer",
+  Importer: "Importer",
+  Other: "Other",
 };
 
 const MerchantRegistration = () => {
@@ -345,7 +345,7 @@ const MerchantRegistration = () => {
       formData.append("confirmPassword", confirmPassword);
 
       // Business information
-      formData.append("sellerType", sellerType);
+      formData.append("sellerType", SELLER_TYPES[sellerType]);
       formData.append("tradeLicenseNumber", tradeLicenseNumber.trim());
 
       // Identity information
