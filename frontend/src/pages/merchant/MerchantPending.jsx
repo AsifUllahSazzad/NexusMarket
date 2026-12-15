@@ -311,7 +311,7 @@ export const MerchantPending = ({
             <span aria-hidden="true">·</span>
             <span
               className={`font-semibold ${
-                isExpired ? "text-error" : "text-amber-700 dark:text-amber-400"
+                isExpired ? "text-error" : "text-amber-700 dark:text-amber-700"
               }`}
             >
               {isExpired ? "Auto-Rejected" : "Under Review"}
@@ -367,7 +367,7 @@ export const MerchantPending = ({
                 className={`font-semibold ${
                   isExpired
                     ? "text-error"
-                    : "text-amber-700 dark:text-amber-400"
+                    : "text-amber-700 dark:text-amber-700"
                 }`}
               >
                 {isExpired
@@ -623,7 +623,7 @@ export const MerchantPending = ({
                     className={`font-semibold ${
                       isExpired
                         ? "text-error"
-                        : "text-amber-700 dark:text-amber-400"
+                        : "text-amber-700 dark:text-amber-700"
                     }`}
                   >
                     {currentStatusText}
@@ -697,7 +697,7 @@ export const MerchantPending = ({
                       : card.accent === "emerald"
                         ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
                         : card.accent === "amber"
-                          ? "bg-amber-500/12 text-amber-700 dark:text-amber-400"
+                          ? "bg-amber-500/12 text-amber-700 dark:text-amber-700"
                           : "bg-primary/10 text-primary"
                   }`}
                 >
@@ -721,7 +721,7 @@ export const MerchantPending = ({
                       : card.accent === "emerald"
                         ? "text-emerald-600 dark:text-emerald-400"
                         : card.accent === "amber"
-                          ? "text-amber-700 dark:text-amber-400"
+                          ? "text-amber-700 dark:text-amber-700"
                           : "text-on-surface"
                   } ${card.mono ? "font-mono tabular-nums" : ""}`}
                 >
