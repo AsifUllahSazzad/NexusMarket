@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { getFileNameFromUrl } from "../auth/RegistrationShared";
 
 const REVIEW_WINDOW_HOURS = 48;
 const REVIEW_WINDOW_SECONDS = REVIEW_WINDOW_HOURS * 3600;
@@ -161,9 +162,7 @@ export const MerchantPending = ({
       status: progressPercent >= 75 ? "Completed" : "In Progress",
       detail: "Our team is reviewing your business credentials.",
       meta: `Trade License ${application.tradeLicense}${
-        application.documents?.tradeLicenseDocumentUrl
-          ? ` · ${application.documents.tradeLicenseDocumentUrl}`
-          : ""
+        getFileNameFromUrl(application.documents?.tradeLicenseDocumentUrl)
       }`,
       state: progressPercent >= 75 ? "completed" : "current",
     },
