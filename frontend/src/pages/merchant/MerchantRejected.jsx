@@ -30,8 +30,6 @@ const buildInitialFile = (name, defaultName) => {
   };
 };
 
-console.log(appli)
-
 export const MerchantRejected = ({
   application,
   onResubmit = () => {},
@@ -71,7 +69,11 @@ export const MerchantRejected = ({
     buildInitialFile(getFileNameFromUrl(application.documents?.nidBackUrl)),
   );
   const [ownerPhotoFile, setOwnerPhotoFile] = useState(() =>
-    buildInitialFile(getFileNameFromUrl(application.documents?.ownerPhotoUrl)),
+    buildInitialFile(
+      getFileNameFromUrl(
+        getFileNameFromUrl(application.documents?.ownerPhotoUrl),
+      ),
+    ),
   );
   const [tradeLicenseFile, setTradeLicenseFile] = useState(() =>
     buildInitialFile(
@@ -92,9 +94,6 @@ export const MerchantRejected = ({
       });
     };
   }, []);
-
-
-  console.log(application)
 
   const applicationId = "NM-00" + application.id;
   const submittedDate = application.submittedAt;
@@ -185,6 +184,8 @@ export const MerchantRejected = ({
       });
     }, 60);
   };
+
+  console.log(getFileNameFromUrl(application.documents?.nidBackUrl))
 
   const handleOpenReapply = () => {
     setOwnerName(application.ownerName);

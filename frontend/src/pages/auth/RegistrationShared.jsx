@@ -17,10 +17,35 @@ export const normalizeBdDigits = (rawValue) => {
   return digits.slice(0, 10);
 };
 
-export const getFileNameFromUrl = (url) => {
-  if (!url || typeof url !== "string") return "";
-  const clean = url.split("?")[0].split("#")[0]; // drop query/hash
-  return decodeURIComponent(clean.split("/").pop() || "");
+export const getFileNameFromUrl = (value) => {
+  if (!value) return "";
+
+  // Already an object
+  if (typeof value === "object") {
+    return value.originalname || "";
+  }
+
+  // JSON string
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+
+      if (parsed && typeof parsed === "object") {
+        return parsed.originalname || "";
+      }
+    } catch {
+      // Not JSON, treat as a normal URL/path
+    }
+
+    try {
+      const pathname = new URL(value).pathname;
+      return decodeURIComponent(pathname.split("/").pop() || "");
+    } catch {
+      return decodeURIComponent(value.split("?")[0].split("/").pop() || "");
+    }
+  }
+
+  return "";
 };
 
 export const formatBdPhoneDisplay = (digits) =>
