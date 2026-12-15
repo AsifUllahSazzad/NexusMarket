@@ -38,7 +38,7 @@ const getReviewStartMs = (appId, explicitTimestamp) => {
 };
 
 export const MerchantPending = ({
-  application = {},
+  application,
   onUpdateApplication = () => {},
   onStatusChange = () => {},
   onNavigate = () => {},

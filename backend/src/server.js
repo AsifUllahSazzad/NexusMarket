@@ -3,12 +3,19 @@ import express from "express";
 import cors from "cors";
 import pool from "./config/db.js";
 
+// Health Check Router
 import healthRoute from "./routes/health.routes.js";
 import validationRoute from "./routes/validation.routes.js";
-import authRoute from "./routes/auth.routes.js";
 
+// Error Router
 import { errorHandler } from "./middleware/error.middleware.js";
 import { notFound } from "./middleware/not-found.middleware.js";
+
+// Auth Router
+import authRoute from "./routes/auth.routes.js";
+
+// Merchant Router
+import MerchantRoute from "./routes/merchant.routes.js";
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -78,7 +85,7 @@ app.use("/api/auth", authRoute);
 // app.use("/api/admin", adminRoute);
 
 // Merchant
-// app.use("/api/merchant", merchantRoute);
+app.use("/api/merchant", MerchantRoute);
 
 // Merchant-Product
 // app.use("/api/merchant/products", productRoute);

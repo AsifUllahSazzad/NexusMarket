@@ -21,6 +21,7 @@ const fileFilter = (req, file, cb) => {
   cb(null, true);
 };
 
+console.log("---->Document Upload Done")
 const upload = multer({
   storage,
   fileFilter,
@@ -35,4 +36,5 @@ export const merchantDocumentUpload = upload.fields([
   { name: "nidBack", maxCount: 1 },
   { name: "ownerPhoto", maxCount: 1 },
   { name: "tradeLicense", maxCount: 1 },
+
 ]);

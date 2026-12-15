@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import {
   createMerchantApplication,
   createMerchantUser,
+  findMerchantApplicationByUserId,
 } from "../models/merchantApplicationModel.js";
 import {
   deleteMerchantDocuments,
@@ -55,7 +56,6 @@ export const registerMerchant = async (req, res, next) => {
     sellerAgreementAccepted,
   } = req.body;
 
-  console.log("Before");
 
   // 1. Validate confirmation fields
   if (infoVerified !== "true" || sellerAgreementAccepted !== "true") {
@@ -133,7 +133,6 @@ export const registerMerchant = async (req, res, next) => {
     );
     savedDocuments.push(tradeLicenseDocumentUrl);
 
-    console.log("Before Application Creation");
 
     // 11. Create merchant application
     const application = await createMerchantApplication(client, {
@@ -147,7 +146,6 @@ export const registerMerchant = async (req, res, next) => {
       tradeLicenseDocumentUrl,
     });
 
-    console.log("After");
 
     // 12. Generate JWT before committing
     const token = jwt.sign(
@@ -217,32 +215,73 @@ export const registerMerchant = async (req, res, next) => {
 };
 
 // Get Merchant Profile and Application
-// export const getMyMerchantApplication = async (req, res) => {
-//   try {
-//     const userId = req.user.id;
+export const getMerchantProfile = async (req, res) => {
 
-//     const application = await getMerchantApplicationByUserId(userId);
+  
+  try {
+    const merchantId = req.user.id;
+    
+    console.log("Before")
+    const application = await findMerchantApplicationByUserId(merchantId);
+    console.log("After")
 
-//     if (!application) {
-//       return res.status(404).json({
-//         success: false,
-//         message: "Merchant application not found.",
-//       });
-//     }
 
-//     return res.status(200).json({
-//       success: true,
-//       application,
-//     });
-//   } catch (error) {
-//     console.error("Get merchant application error:", error);
+    // Application not found
+    if (!application) {
+      return res.status(404).json({
+        success: false,
+        message: "Merchant application not found.",
+      });
+    }
 
-//     return res.status(500).json({
-//       success: false,
-//       message: "Internal server error.",
-//     });
-//   }
-// };
+    // Format application data for frontend
+    const formattedApplication = {
+      ...application,
+
+      ownerName: application.owner_name || application.full_name,
+      email: application.email,
+      phone: application.phone || application.mobile_phone,
+
+      sellerType: application.seller_type,
+      nidNumber: application.nid_number,
+
+      tradeLicense:
+        application.trade_license_number || application.trade_license_code,
+
+      submittedAt: application.submitted_at
+        ? new Date(application.submitted_at).toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "long",
+            year: "numeric",
+          })
+        : null,
+
+      submittedTimestamp: application.submitted_at
+        ? new Date(application.submitted_at).getTime()
+        : null,
+
+      documents: {
+        nidFrontUrl: application.nid_front_url,
+        nidBackUrl: application.nid_back_url,
+        ownerPhotoUrl: application.owner_photo_url,
+        tradeLicenseDocumentUrl: application.trade_license_document_url,
+      },
+    };
+
+    return res.status(200).json({
+      success: true,
+      message: "Merchant profile retrieved successfully.",
+      application: formattedApplication,
+    });
+  } catch (error) {
+    console.error("Get merchant profile error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve merchant profile.",
+    });
+  }
+};
 
 // // Resubmit Merchant Application
 // export const resubmitMerchantApplicationController = async (req, res, next) => {

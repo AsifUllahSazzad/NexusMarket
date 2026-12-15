@@ -1,21 +1,7 @@
 import { Router } from "express";
 
 import { authenticateToken } from "../middleware/authenticateToken.js";
-
-import {
-  getMerchantStore,
-  getMyMerchantApplication,
-  postMerchantStore,
-  resubmitMerchantApplicationController,
-  updateMerchantPassword,
-  updateUserProfile,
-} from "../controllers/merchant.application.controller.js";
-import { storeValidation } from "../validators/storeProfileValidator.js";
-import { validate } from "../middleware/validate.middleware.js";
-import {
-  updatePasswordValidation,
-  updateProfileValidation,
-} from "../validators/merchantApplicationValidator.js";
+import { getMerchantProfile } from "../controllers/merchant.application.controller.js";
 
 const router = Router();
 
@@ -23,29 +9,29 @@ const router = Router();
 router.use(authenticateToken);
 
 // Get Single Merchant Profile
-router.get("/profile", getMyMerchantApplication);
+router.get("/profile", getMerchantProfile);
 
-// Resubmit Merchant Application
-router.post(
-  "/applications/:applicationId/resubmit",
-  resubmitMerchantApplicationController,
-);
+// // Resubmit Merchant Application
+// router.post(
+//   "/applications/:applicationId/resubmit",
+//   resubmitMerchantApplicationController,
+// );
 
-// Create Store Profile
-router.put("/store/profile", storeValidation, validate, postMerchantStore);
+// // Create Store Profile
+// router.put("/store/profile", storeValidation, validate, postMerchantStore);
 
-// Get Single Merchant Store
-router.get("/store/profile", getMerchantStore);
+// // Get Single Merchant Store
+// router.get("/store/profile", getMerchantStore);
 
-// Update name and/or phone number
-router.patch("/profile", updateProfileValidation, validate, updateUserProfile);
+// // Update name and/or phone number
+// router.patch("/profile", updateProfileValidation, validate, updateUserProfile);
 
-// Update user password
-router.patch(
-  "/profile/password",
-  updatePasswordValidation,
-  validate,
-  updateMerchantPassword,
-);
+// // Update user password
+// router.patch(
+//   "/profile/password",
+//   updatePasswordValidation,
+//   validate,
+//   updateMerchantPassword,
+// );
 
 export default router;

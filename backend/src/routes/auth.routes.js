@@ -19,6 +19,7 @@ const router = express.Router();
 // Check email address
 router.get("/check-email", checkEmailAvailability);
 
+
 // Merchant Registration
 router.post(
   "/register/merchant",
