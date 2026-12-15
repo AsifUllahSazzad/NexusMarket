@@ -60,7 +60,11 @@ CREATE TABLE merchant_applications (
     status VARCHAR(20) NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending', 'approved', 'rejected')),
 
+    rejection_title VARCHAR(255),
+
     rejection_reason TEXT,
+
+    required_action TEXT,
 
     reviewed_by BIGINT,
 
@@ -83,13 +87,13 @@ CREATE TABLE merchant_applications (
     CONSTRAINT chk_merchant_seller_type
     CHECK (
         seller_type IN (
-            'retailer',
-            'wholesaler',
-            'manufacturer',
-            'brand_owner',
-            'distributor',
-            'importer',
-            'other'
+            'Retailer / Reseller',
+            'Wholesaler',
+            'Manufacturer',
+            'Brand Owner',
+            'Authorized Distributor / Dealer',
+            'Importer',
+            'Other'
         )
     )
 );
@@ -103,71 +107,90 @@ ON merchant_applications(submitted_at);
 
 
 
--- -- Merchant application document
--- CREATE TABLE merchant_application_documents (
---     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+-- -- Merchant application resubmissions
+CREATE TABLE merchant_application_resubmissions (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
---     application_id BIGINT NOT NULL,
+    application_id BIGINT NOT NULL,
 
---     document_type VARCHAR(50) NOT NULL,
+    submission_number INTEGER NOT NULL,
 
---     document_number VARCHAR(100),
+    -- Submitted commercial information
+    seller_type VARCHAR(50) NOT NULL,
 
---     file_url TEXT NOT NULL,
+    -- Submitted identity information
+    nid_number VARCHAR(30) NOT NULL,
 
---     file_name VARCHAR(255),
+    nid_front_url TEXT NOT NULL,
 
---     mime_type VARCHAR(100),
+    nid_back_url TEXT NOT NULL,
 
---     file_size_bytes BIGINT,
+    owner_photo_url TEXT NOT NULL,
 
---     verification_status VARCHAR(20) NOT NULL DEFAULT 'pending'
---         CHECK (
---             verification_status IN (
---                 'pending',
---                 'verified',
---                 'rejected'
---             )
---         ),
+    -- Submitted business information
+    trade_license_code VARCHAR(100) NOT NULL,
 
---     rejection_reason TEXT,
+    trade_license_document_url TEXT,
 
---     reviewed_by BIGINT,
+    -- Merchant's explanation during resubmission
+    compliance_note TEXT,
 
---     reviewed_at TIMESTAMPTZ,
+    -- Review information for this submission
+    status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'approved', 'rejected')),
 
---     uploaded_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    rejection_title VARCHAR(255),
 
---     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    rejection_reason TEXT,
 
---     CONSTRAINT fk_application_documents_application
---         FOREIGN KEY (application_id)
---         REFERENCES merchant_applications(id)
---         ON DELETE CASCADE,
+    required_action TEXT,
 
---     CONSTRAINT fk_application_documents_reviewer
---         FOREIGN KEY (reviewed_by)
---         REFERENCES users(id)
---         ON DELETE SET NULL,
+    reviewed_by BIGINT,
 
---     CONSTRAINT chk_document_type
---         CHECK (
---             document_type IN (
---                 'nid_front',
---                 'nid_back',
---                 'trade_license',
---                 'owner_photo',
---                 'business_registration',
---                 'other'
---             )
---         ),
+    reviewed_at TIMESTAMPTZ,
 
---     CONSTRAINT chk_document_file_size
---         CHECK (
---             file_size_bytes IS NULL
---             OR file_size_bytes > 0
---         )
--- );
+    submitted_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_submission_application
+        FOREIGN KEY (application_id)
+        REFERENCES merchant_applications(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_submission_reviewer
+        FOREIGN KEY (reviewed_by)
+        REFERENCES users(id)
+        ON DELETE SET NULL,
+
+    CONSTRAINT uq_application_submission_number
+        UNIQUE (application_id, submission_number),
+
+    CONSTRAINT chk_submission_seller_type
+        CHECK (
+            seller_type IN (
+                'Retailer / Reseller',
+                'Wholesaler',
+                'Manufacturer',
+                'Brand Owner',
+                'Authorized Distributor / Dealer',
+                'Importer',
+                'Other'
+            )
+        )
+);
+
+
+
+CREATE INDEX idx_resubmissions_application_id
+ON merchant_application_resubmissions(application_id);
+
+CREATE INDEX idx_resubmissions_status
+ON merchant_application_resubmissions(status);
+
+CREATE INDEX idx_resubmissions_submitted_at
+ON merchant_application_resubmissions(submitted_at);
+
+
+
 -- -- ------------------------------------------
 
 
@@ -176,7 +199,7 @@ ON merchant_applications(submitted_at);
 --   -----------------------Check------------------------
 SELECT * FROM users;
 SELECT * FROM merchant_applications;
-select * from merchant_application_submissions;
+select * from merchant_application_resubmissions;
 SELECT * FROM buyer_profiles;
 SELECT * FROM products;
 SELECT * FROM merchant_stores;
@@ -185,7 +208,7 @@ SELECT * FROM merchant_stores;
 -- Delete all data from the tables
 DELETE FROM users;
 DELETE FROM merchant_applications;
-DELETE FROM merchant_application_submissions;
+DELETE FROM merchant_application_resubmissions;
 DELETE FROM buyer_profiles;
 DELETE FROM products;
 DELETE FROM merchant_stores;
@@ -193,7 +216,7 @@ DELETE FROM merchant_stores;
 -- Drop the tables
 DROP TABLE users CASCADE;
 DROP TABLE merchant_applications CASCADE;
-DROP TABLE merchant_application_submissions CASCADE;
+DROP TABLE merchant_application_resubmissions CASCADE;
 DROP TABLE buyer_profiles CASCADE;
 DROP TABLE products CASCADE;
 DROP TABLE merchant_stores CASCADE;
