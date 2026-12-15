@@ -294,6 +294,7 @@ export const getMerchantProfile = async (req, res) => {
 export const resubmitMerchantApplicationController = async (req, res, next) => {
   let client;
   let transactionStarted = false;
+  const savedDocuments = [];
 
   try {
     // Authenticate merchant
@@ -325,25 +326,30 @@ export const resubmitMerchantApplicationController = async (req, res, next) => {
       passwordHash = await bcrypt.hash(password, 12);
     }
 
-    // 4. Get permanent document URLs
-    const documents = req.files || {};
-
-    const nidFrontUrl = documents.nidFront?.[0] || null;
-    const nidBackUrl = documents.nidBack?.[0] || null;
-    const ownerPhotoUrl = documents.ownerPhoto?.[0] || null;
-    const tradeLicenseDocumentUrl = documents.tradeLicense?.[0] || null;
-
-    if (
-      !nidFrontUrl ||
-      !nidBackUrl ||
-      !ownerPhotoUrl ||
-      !tradeLicenseDocumentUrl
-    ) {
+    // Get files
+    const files = req.files || {};
+    const required = ["nidFront", "nidBack", "ownerPhoto", "tradeLicense"];
+    if (required.some((f) => !files[f]?.[0])) {
       return res.status(400).json({
         success: false,
         message: "All four updated merchant documents are required.",
       });
     }
+
+    // Save files and get permanent URLs
+    const nidFrontUrl = await saveMerchantDocument(
+      merchantId,
+      files.nidFront[0],
+    );
+    const nidBackUrl = await saveMerchantDocument(merchantId, files.nidBack[0]);
+    const ownerPhotoUrl = await saveMerchantDocument(
+      merchantId,
+      files.ownerPhoto[0],
+    );
+    const tradeLicenseDocumentUrl = await saveMerchantDocument(
+      merchantId,
+      files.tradeLicense[0],
+    );
 
     // 5. Prepare shared model data
     const merchantData = {
@@ -443,6 +449,20 @@ export const resubmitMerchantApplicationController = async (req, res, next) => {
       }
 
       transactionStarted = false;
+    }
+
+    // Remove newly uploaded files if the resubmission failed
+    try {
+      await deleteMerchantDocuments(savedDocuments);
+    } catch (cleanupError) {
+      console.error("Cleanup failed:", cleanupError);
+    }
+
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
     }
 
     console.error("Merchant application resubmission error:", error);

@@ -10,7 +10,11 @@ const __dirname = path.dirname(__filename);
 const srcRoot = path.resolve(__dirname, "..");
 
 // Private merchant document directory
-const merchantStorageRoot = path.join(srcRoot, "private_uploads", "merchants");
+const merchantPendingApplicationFolder = path.join(
+  srcRoot,
+  "private_uploads",
+  "merchants/pendingApplications",
+);
 
 const allowedMimeTypes = {
   "image/jpeg": ".jpg",
@@ -30,7 +34,10 @@ export const saveMerchantDocument = async (merchantId, file) => {
     throw new Error("Unsupported document type.");
   }
 
-  const merchantDirectory = path.join(merchantStorageRoot, String(merchantId));
+  const merchantDirectory = path.join(
+    merchantPendingApplicationFolder,
+    String(merchantId),
+  );
 
   await fs.mkdir(merchantDirectory, {
     recursive: true,
@@ -56,7 +63,7 @@ export const deleteMerchantDocuments = async (filePaths = []) => {
 
       // Prevent deleting files outside private storage
       const relativeToStorage = path.relative(
-        merchantStorageRoot,
+        merchantPendingApplicationFolder,
         absolutePath,
       );
 
