@@ -56,7 +56,6 @@ export const registerMerchant = async (req, res, next) => {
     sellerAgreementAccepted,
   } = req.body;
 
-
   // 1. Validate confirmation fields
   if (infoVerified !== "true" || sellerAgreementAccepted !== "true") {
     return res.status(400).json({
@@ -133,7 +132,6 @@ export const registerMerchant = async (req, res, next) => {
     );
     savedDocuments.push(tradeLicenseDocumentUrl);
 
-
     // 11. Create merchant application
     const application = await createMerchantApplication(client, {
       userId: user.id,
@@ -145,7 +143,6 @@ export const registerMerchant = async (req, res, next) => {
       ownerPhotoUrl,
       tradeLicenseDocumentUrl,
     });
-
 
     // 12. Generate JWT before committing
     const token = jwt.sign(
@@ -216,15 +213,10 @@ export const registerMerchant = async (req, res, next) => {
 
 // Get Merchant Profile and Application
 export const getMerchantProfile = async (req, res) => {
-
-  
   try {
     const merchantId = req.user.id;
-    
-    console.log("Before")
-    const application = await findMerchantApplicationByUserId(merchantId);
-    console.log("After")
 
+    const application = await findMerchantApplicationByUserId(merchantId);
 
     // Application not found
     if (!application) {
@@ -238,15 +230,24 @@ export const getMerchantProfile = async (req, res) => {
     const formattedApplication = {
       ...application,
 
-      ownerName: application.owner_name || application.full_name,
+      ownerName: application.full_name,
       email: application.email,
-      phone: application.phone || application.mobile_phone,
+      phone: application.mobile_phone,
 
       sellerType: application.seller_type,
       nidNumber: application.nid_number,
 
-      tradeLicense:
-        application.trade_license_number || application.trade_license_code,
+      tradeLicense: application.trade_license_code,
+
+      status: application.status,
+
+      rejectionTitle: application.rejection_title,
+      rejectionReason: application.rejection_reason,
+      requiredAction: application.required_action,
+
+      reviewedAt: application.reviewed_at
+        ? new Date(application.reviewed_at).toLocaleDateString("en-GB")
+        : null,
 
       submittedAt: application.submitted_at
         ? new Date(application.submitted_at).toLocaleDateString("en-GB", {

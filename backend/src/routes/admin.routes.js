@@ -30,6 +30,14 @@ router.get(
   getPendingApplicationsController,
 );
 
+// Reject application
+router.patch(
+  "/merchant-applications/:applicationId/reject",
+  authenticateToken,
+  requireAdmin,
+  rejectApplicationController,
+);
+
 // Approve application
 router.patch(
   "/merchant-applications/:applicationId/approve",
@@ -38,12 +46,6 @@ router.patch(
   approveApplicationController,
 );
 
-// Reject application
-router.patch(
-  "/merchant-applications/:applicationId/reject",
-  authenticateToken,
-  requireAdmin,
-  rejectApplicationController,
-);
+
 
 export default router;

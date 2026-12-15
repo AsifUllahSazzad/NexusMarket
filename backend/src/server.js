@@ -15,7 +15,10 @@ import { notFound } from "./middleware/not-found.middleware.js";
 import authRoute from "./routes/auth.routes.js";
 
 // Merchant Router
-import MerchantRoute from "./routes/merchant.routes.js";
+import merchantRoute from "./routes/merchant.routes.js";
+
+// Admin Router
+import adminRoute from "./routes/admin.routes.js"
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -82,10 +85,10 @@ app.use("/api/validation", validationRoute);
 app.use("/api/auth", authRoute);
 
 // Admin
-// app.use("/api/admin", adminRoute);
+app.use("/api/admin", adminRoute);
 
 // Merchant
-app.use("/api/merchant", MerchantRoute);
+app.use("/api/merchant", merchantRoute);
 
 // Merchant-Product
 // app.use("/api/merchant/products", productRoute);

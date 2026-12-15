@@ -4,8 +4,8 @@ import jwt from "jsonwebtoken";
 import {
   approveMerchantApplication,
   findAdminById,
-  getPendingApplications,
-  rejectMerchantApplication,
+  getPendingApplicationsModel,
+  rejectMerchantApplicationModel,
 } from "../models/adminModel.js";
 
 // Get admin profile
@@ -28,10 +28,10 @@ export async function getAdminProfile(req, res, next) {
   }
 }
 
-// Get pending applications
+// Get pending merchant applications
 export const getPendingApplicationsController = async (req, res, next) => {
   try {
-    const applications = await getPendingApplications();
+    const applications = await getPendingApplicationsModel();
 
     return res.status(200).json({
       success: true,
@@ -39,6 +39,91 @@ export const getPendingApplicationsController = async (req, res, next) => {
       data: applications,
     });
   } catch (error) {
+    next(error);
+  }
+};
+
+// Reject merchant application
+export const rejectApplicationController = async (req, res, next) => {
+  try {
+    const { applicationId } = req.params;
+    const adminId = req.user?.id;
+
+    // Safely read request body
+    const { rejectionTitle, reason, requiredAction } = req.body || {};
+
+    // Admin authentication
+    if (!adminId) {
+      return res.status(401).json({
+        success: false,
+        message: "Admin authentication required.",
+      });
+    }
+
+    // Validate application ID
+    if (!/^\d+$/.test(applicationId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid application ID.",
+      });
+    }
+
+    // Default rejection title
+    const title =
+      typeof rejectionTitle === "string" && rejectionTitle.trim()
+        ? rejectionTitle.trim()
+        : "Identity & Business Document Verification Failed";
+
+    // Default rejection reason
+    const rejectionReason =
+      typeof reason === "string" && reason.trim()
+        ? reason.trim()
+        : "The submitted documents do not meet our verification standards. Please ensure that all documents are clear, valid, and up-to-date.";
+
+    // Default required action
+    const action =
+      typeof requiredAction === "string" && requiredAction.trim()
+        ? requiredAction.trim()
+        : "Please upload a clear, complete, and valid trade license and government-issued identity document.";
+
+    // Validate lengths
+    if (title.length > 255) {
+      return res.status(400).json({
+        success: false,
+        message: "Rejection title cannot exceed 255 characters.",
+      });
+    }
+
+    if (rejectionReason.length > 1000 || action.length > 1000) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Rejection reason and required action cannot exceed 1000 characters.",
+      });
+    }
+
+    const application = await rejectMerchantApplicationModel(
+      applicationId,
+      adminId,
+      title,
+      rejectionReason,
+      action,
+    );
+
+    if (!application) {
+      return res.status(404).json({
+        success: false,
+        message: "Pending application not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Merchant application rejected successfully.",
+      data: application,
+    });
+  } catch (error) {
+    console.error("Reject application error:", error);
     next(error);
   }
 };
@@ -69,49 +154,6 @@ export const approveApplicationController = async (req, res, next) => {
     });
   } catch (error) {
     // console.log("hi")
-    next(error);
-  }
-};
-
-// Reject application
-export const rejectApplicationController = async (req, res, next) => {
-  const { applicationId } = req.params;
-
-  const reason = req.body?.reason;
-
-  const rejectionReason =
-    typeof reason === "string" && reason.trim()
-      ? reason.trim()
-      : "Submitted Trade License / BIN code could not be matched with active commercial registry records, or the business owner contact details could not be verified.";
-
-  try {
-    if (!req.user?.id) {
-      return res.status(401).json({
-        success: false,
-        message: "Admin authentication required.",
-      });
-    }
-
-    const application = await rejectMerchantApplication(
-      applicationId,
-      req.user.id,
-      rejectionReason,
-    );
-
-    if (!application) {
-      return res.status(404).json({
-        success: false,
-        message: "Pending application not found.",
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: "Merchant application rejected successfully.",
-      data: application,
-    });
-  } catch (error) {
-    console.error("Reject Application Error:", error);
     next(error);
   }
 };
@@ -160,7 +202,7 @@ export const loginAdminProfile = async (req, res) => {
       process.env.JWT_SECRET,
       {
         subject: String(admin.id),
-        expiresIn: "3h",
+        expiresIn: "10h",
       },
     );
 
