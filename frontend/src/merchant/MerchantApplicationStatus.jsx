@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { MerchantPending } from "../pages/merchant/MerchantPending";
 import { MerchantRejected } from "../pages/merchant/MerchantRejected";
 import { useNavigate } from "react-router";
+import axios from "axios";
 
 const MerchantApplicationStatus = () => {
   const [application, setApplication] = useState(null);
@@ -66,43 +67,43 @@ const MerchantApplicationStatus = () => {
   }, [application, navigate]);
 
   // Resubmit application
-  const handleResubmit = async (payload) => {
+  const handleResubmit = async (formData) => {
     const token = localStorage.getItem("token");
 
     if (!token) {
       throw new Error("Authentication required. Please log in again.");
     }
 
-    const response = await fetch(
-      `http://localhost:3000/api/merchant/applications/${application.application_id}/resubmit`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+    try {
+      const response = await axios.patch(
+        "http://localhost:3000/api/merchant/application/resubmit",
+        formData,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
         },
-        body: JSON.stringify(payload),
-      },
-    );
+      );
 
-    const data = await response.json().catch(() => ({}));
-    // console.log(response);
+      const result = response.data;
 
-    if (!response.ok) {
-      throw new Error(data.message || "Application resubmission failed.");
+      const updatedApplication = result.data?.application;
+
+      if (!updatedApplication) {
+        throw new Error("Updated application data was not returned.");
+      }
+
+      setApplication(updatedApplication);
+
+      return updatedApplication;
+    } catch (error) {
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        "Application resubmission failed.";
+
+      throw new Error(message);
     }
-
-    if (!data.application) {
-      throw new Error("Updated application data was not returned.");
-    }
-
-    setApplication(data.application);
-
-    // if (data.application.status === "pending") {
-    //   return <MerchantPending application={application} />;
-    // }
-
-    return data.application;
   };
 
   // 1. Loading state

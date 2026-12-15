@@ -30,6 +30,8 @@ const buildInitialFile = (name, defaultName) => {
   };
 };
 
+console.log(appli)
+
 export const MerchantRejected = ({
   application,
   onResubmit = () => {},
@@ -90,6 +92,9 @@ export const MerchantRejected = ({
       });
     };
   }, []);
+
+
+  console.log(application)
 
   const applicationId = "NM-00" + application.id;
   const submittedDate = application.submittedAt;
@@ -288,19 +293,17 @@ export const MerchantRejected = ({
     }
 
     // NID Front Pic
-    if (!nidFrontFile) {
-      nextErrors.nidFrontFile = "Upload the front side of your NID card.";
+    if (!nidFrontFile?.file) {
+      nextErrors.nidFrontFile = "Upload the updated front side of your NID.";
     }
 
     // NID Back Pic
-    if (!nidBackFile) {
-      nextErrors.nidBackFile = "Upload the back side of your NID card.";
+    if (!nidBackFile?.file) {
+      nextErrors.nidBackFile = "Upload the updated back side of your NID.";
     }
-
     // Owner Live / Profile Photo
-    if (!ownerPhotoFile) {
-      nextErrors.ownerPhotoFile =
-        "Upload or capture the owner's live/profile photograph.";
+    if (!ownerPhotoFile?.file) {
+      nextErrors.ownerPhotoFile = "Upload an updated owner photograph.";
     }
 
     // Trade License Number
@@ -310,9 +313,9 @@ export const MerchantRejected = ({
     }
 
     // Trade License File
-    if (!tradeLicenseFile) {
+    if (!tradeLicenseFile?.file) {
       nextErrors.tradeLicenseFile =
-        "Upload your Trade License document (PDF, JPG, or PNG).";
+        "Upload the updated trade license document.";
     }
 
     // Seller Account Type
@@ -344,27 +347,28 @@ export const MerchantRejected = ({
 
     setIsSubmitting(true);
     try {
-      await onResubmit({
-        ...application,
-        ownerName: trimmedName,
-        email: trimmedEmail,
-        phone: formatBdPhoneDisplay(bdLocalMobile),
-        sellerType,
-        nidNumber: cleanNid,
-        tradeLicense: tradeLicense.trim(),
-        documents: {
-          nidFrontName: nidFrontFile.name,
-          nidBackName: nidBackFile.name,
-          ownerPhotoName: ownerPhotoFile.name,
-          tradeLicenseFileName: tradeLicenseFile.name,
-        },
-        complianceNote: complianceNote.trim(),
-        rejectionTitle: "Business Document Verification Failed",
-        rejectionReason:
-          "The submitted trade license document could not be verified. The document appears to contain incomplete or unclear information.",
-        requiredAction:
-          "Please upload a clear, valid, and up-to-date copy of your trade license document.",
-      });
+      const formData = new FormData();
+
+      formData.append("ownerName", trimmedName);
+      formData.append("email", trimmedEmail);
+      formData.append("phone", formatBdPhoneDisplay(bdLocalMobile));
+
+      if (password) {
+        formData.append("password", password);
+      }
+
+      formData.append("sellerType", sellerType);
+      formData.append("nidNumber", cleanNid);
+      formData.append("tradeLicenseCode", tradeLicense.trim());
+      formData.append("complianceNote", complianceNote.trim());
+
+      formData.append("nidFront", nidFrontFile.file);
+      formData.append("nidBack", nidBackFile.file);
+      formData.append("ownerPhoto", ownerPhotoFile.file);
+      formData.append("tradeLicense", tradeLicenseFile.file);
+
+      await onResubmit(formData);
+
       setActivePanel("overview");
       setSupportNotice("");
     } catch (err) {
