@@ -12,13 +12,13 @@ const nidRegex = /^(?:\d{10}|\d{13}|\d{17})$/;
 const tradeLicenseRegex = /^(?=.*\d)[A-Za-z0-9/-]{5,32}$/;
 
 const validSellerTypes = [
-  "retailer",
-  "wholesaler",
-  "manufacturer",
-  "brand_owner",
-  "distributor",
-  "importer",
-  "other",
+  "Retailer / Reseller",
+  "Wholesaler",
+  "Manufacturer",
+  "Brand Owner",
+  "Authorized Distributor / Dealer",
+  "Importer",
+  "Other",
 ];
 
 // Merchant Registration Validator

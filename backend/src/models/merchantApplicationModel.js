@@ -46,7 +46,6 @@ export const createMerchantApplication = async (client, merchantData) => {
     tradeLicenseDocumentUrl,
   } = merchantData;
 
-
   const applicationQuery = `
      INSERT INTO merchant_applications (
       user_id,
@@ -79,7 +78,6 @@ export const createMerchantApplication = async (client, merchantData) => {
     tradeLicenseDocumentUrl || null,
   ]);
 
-
   return applicationResult.rows[0];
 };
 
@@ -104,154 +102,204 @@ export const findMerchantApplicationByUserId = async (merchantId) => {
   return result.rows[0] || null;
 };
 
-// // Resubmit Merchant Application
-// export const resubmitMerchantApplication = async (
-//   userId,
-//   applicationId,
-//   payload,
-// ) => {
-//   const client = await pool.connect();
+// Update User Data (User Data)
+export const updateMerchantAccountModel = async (client, merchantData) => {
+  const { merchantId, ownerName, email, phone, passwordHash } = merchantData;
 
-//   try {
-//     // 1. Start transaction
-//     await client.query("BEGIN");
+  const result = await client.query(
+    `
+      UPDATE users
+      SET
+        full_name = $1,
+        email = $2,
+        mobile_phone = $3,
+        password_hash = COALESCE($4, password_hash),
+        updated_at = NOW()
+      WHERE id = $5
+        AND role = 'merchant'
+      RETURNING
+        id,
+        full_name,
+        email,
+        mobile_phone,
+        role,
+        updated_at
+    `,
+    [ownerName, email, phone, passwordHash || null, merchantId],
+  );
 
-//     // 2. Find application and verify ownership
-//     const applicationResult = await client.query(
-//       `
-//         SELECT
-//           ma.id,
-//           ma.user_id,
-//           ma.status,
-//           u.full_name,
-//           u.mobile_phone
-//         FROM merchant_applications ma
-//         JOIN users u ON u.id = ma.user_id
-//         WHERE ma.id = $1
-//           AND ma.user_id = $2
-//         FOR UPDATE OF ma
-//       `,
-//       [applicationId, userId],
-//     );
+  if (result.rowCount === 0) {
+    return null;
+  }
 
-//     if (applicationResult.rows.length === 0) {
-//       const error = new Error("Merchant application not found.");
-//       error.statusCode = 404;
-//       throw error;
-//     }
+  return result.rows[0];
+};
 
-//     const application = applicationResult.rows[0];
+// Find Rejected Merchant Application by Merchant ID
+export const findRejectedMerchantApplicationModel = async (
+  client,
+  merchantId,
+) => {
+  const result = await client.query(
+    `
+      SELECT id, status
+      FROM merchant_applications
+      WHERE user_id = $1
+      FOR UPDATE
+    `,
+    [merchantId],
+  );
 
-//     // 3. Only rejected applications can be resubmitted
-//     if (application.status !== "rejected") {
-//       const error = new Error("Only rejected applications can be resubmitted.");
-//       error.statusCode = 400;
-//       throw error;
-//     }
+  if (result.rowCount === 0) {
+    return { notFound: true };
+  }
 
-//     // 4. Calculate next submission version
-//     const versionResult = await client.query(
-//       `
-//         SELECT COALESCE(MAX(version), 0) + 1 AS next_version
-//         FROM merchant_application_submissions
-//         WHERE application_id = $1
-//       `,
-//       [applicationId],
-//     );
+  const application = result.rows[0];
 
-//     const nextVersion = versionResult.rows[0].next_version;
+  if (application.status !== "rejected") {
+    return {
+      conflict: true,
+      currentStatus: application.status,
+    };
+  }
 
-//     // 5. Insert new submission history
-//     await client.query(
-//       `
-//         INSERT INTO merchant_application_submissions (
-//           application_id,
-//           version,
-//           owner_name,
-//           seller_account_type,
-//           primary_product_category,
-//           trade_license_code,
-//           mobile_phone,
-//           compliance_note
-//         )
-//         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-//       `,
-//       [
-//         applicationId,
-//         nextVersion,
-//         payload.ownerName,
-//         payload.accountType,
-//         payload.category,
-//         payload.tradeLicense,
-//         payload.phone,
-//         payload.complianceNote || null,
-//       ],
-//     );
+  return {
+    applicationId: application.id,
+    status: application.status,
+  };
+};
 
-//     // 6. Update the current application
-//     await client.query(
-//       `
-//         UPDATE merchant_applications
-//         SET
-//           seller_account_type = $1,
-//           primary_product_category = $2,
-//           trade_license_code = $3,
-//           status = 'pending',
-//           reviewed_by = NULL,
-//           reviewed_at = NULL,
-//           rejection_reason = NULL
-//         WHERE id = $4
-//           AND user_id = $5
-//       `,
-//       [
-//         payload.accountType,
-//         payload.category,
-//         payload.tradeLicense,
-//         applicationId,
-//         userId,
-//       ],
-//     );
+// Update Merchant Application (Merchant Data)
+export const updateMerchantApplicationModel = async (client, merchantData) => {
+  const {
+    applicationId,
+    sellerType,
+    nidNumber,
+    nidFrontUrl,
+    nidBackUrl,
+    ownerPhotoUrl,
+    tradeLicenseCode,
+    tradeLicenseDocumentUrl,
+  } = merchantData;
 
-//     // 7. Get the updated application
-//     const updatedResult = await client.query(
-//       `
-//         SELECT
-//           ma.id AS application_id,
-//           ma.user_id,
-//           u.full_name AS owner_name,
-//           u.role AS role,
-//           ma.seller_account_type AS account_type,
-//           ma.primary_product_category AS category,
-//           ma.trade_license_code AS trade_license,
-//           u.mobile_phone AS phone,
-//           ma.status,
-//           ma.rejection_reason,
-//           ma.reviewed_at,
-//           ma.created_at
-//         FROM merchant_applications ma
-//         JOIN users u ON u.id = ma.user_id
-//         WHERE ma.id = $1
-//       `,
-//       [applicationId],
-//     );
+  const result = await client.query(
+    `
+      UPDATE merchant_applications
+      SET
+        seller_type = $1,
+        nid_number = $2,
+        nid_front_url = $3,
+        nid_back_url = $4,
+        owner_photo_url = $5,
+        trade_license_code = $6,
+        trade_license_document_url = $7,
+        status = 'pending',
+        rejection_title = NULL,
+        rejection_reason = NULL,
+        required_action = NULL,
+        reviewed_by = NULL,
+        reviewed_at = NULL,
+        submitted_at = NOW(),
+        updated_at = NOW()
+      WHERE id = $8
+      RETURNING
+        id,
+        user_id,
+        seller_type,
+        nid_number,
+        trade_license_code,
+        status,
+        submitted_at
+    `,
+    [
+      sellerType,
+      nidNumber,
+      nidFrontUrl,
+      nidBackUrl,
+      ownerPhotoUrl,
+      tradeLicenseCode,
+      tradeLicenseDocumentUrl,
+      applicationId,
+    ],
+  );
 
-//     // 8. Commit transaction
-//     await client.query("COMMIT");
+  return result.rows[0] || null;
+};
 
-//     return {
-//       application: updatedResult.rows[0],
-//       version: nextVersion,
-//     };
-//   } catch (error) {
-//     // Roll back if anything fails
-//     await client.query("ROLLBACK");
+// Create Merchant Application Resubmission (Merchant Resubmission Data)
+export const createMerchantApplicationResubmissionModel = async (
+  client,
+  merchantData,
+) => {
+  const {
+    applicationId,
+    sellerType,
+    nidNumber,
+    nidFrontUrl,
+    nidBackUrl,
+    ownerPhotoUrl,
+    tradeLicenseCode,
+    tradeLicenseDocumentUrl,
+    complianceNote,
+  } = merchantData;
 
-//     throw error;
-//   } finally {
-//     // Always release database connection
-//     client.release();
-//   }
-// };
+  // Calculate next submission number
+  const submissionNumberResult = await client.query(
+    `
+      SELECT COALESCE(MAX(submission_number), 1) + 1
+        AS next_submission_number
+      FROM merchant_application_resubmissions
+      WHERE application_id = $1
+    `,
+    [applicationId],
+  );
+
+  const submissionNumber =
+    submissionNumberResult.rows[0].next_submission_number;
+
+  // Insert history
+  const result = await client.query(
+    `
+      INSERT INTO merchant_application_resubmissions (
+        application_id,
+        submission_number,
+        seller_type,
+        nid_number,
+        nid_front_url,
+        nid_back_url,
+        owner_photo_url,
+        trade_license_code,
+        trade_license_document_url,
+        compliance_note,
+        status
+      )
+      VALUES (
+        $1, $2, $3, $4, $5,
+        $6, $7, $8, $9, $10, 'pending'
+      )
+      RETURNING
+        id,
+        application_id,
+        submission_number,
+        status,
+        submitted_at
+    `,
+    [
+      applicationId,
+      submissionNumber,
+      sellerType,
+      nidNumber,
+      nidFrontUrl,
+      nidBackUrl,
+      ownerPhotoUrl,
+      tradeLicenseCode,
+      tradeLicenseDocumentUrl,
+      complianceNote || null,
+    ],
+  );
+
+  return result.rows[0];
+};
 
 // // Create merchant store
 // export const createMerchantStore = async (merchantId, storeProfileData) => {
@@ -269,7 +317,6 @@ export const findMerchantApplicationByUserId = async (merchantId) => {
 //     city,
 //     postalCode,
 //   } = storeProfileData;
-
 
 //   const query = `
 //   INSERT INTO merchant_stores (

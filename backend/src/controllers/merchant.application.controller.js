@@ -3,8 +3,12 @@ import pool from "../config/db.js";
 import jwt from "jsonwebtoken";
 import {
   createMerchantApplication,
+  createMerchantApplicationResubmissionModel,
   createMerchantUser,
   findMerchantApplicationByUserId,
+  findRejectedMerchantApplicationModel,
+  updateMerchantAccountModel,
+  updateMerchantApplicationModel,
 } from "../models/merchantApplicationModel.js";
 import {
   deleteMerchantDocuments,
@@ -168,6 +172,8 @@ export const registerMerchant = async (req, res, next) => {
       application,
     });
   } catch (error) {
+    console.error("Register Merchant Error:", error);
+
     // 14. Rollback database transaction
     if (client && transactionStarted) {
       try {
@@ -284,65 +290,175 @@ export const getMerchantProfile = async (req, res) => {
   }
 };
 
-// // Resubmit Merchant Application
-// export const resubmitMerchantApplicationController = async (req, res, next) => {
-//   try {
-//     // 1. Get authenticated user's ID
-//     const userId = req.user.id;
+// Resubmit Merchant Application
+export const resubmitMerchantApplicationController = async (req, res, next) => {
+  let client;
+  let transactionStarted = false;
 
-//     // 2. Get application ID from URL
-//     const { applicationId } = req.params;
+  try {
+    // Authenticate merchant
+    const merchantId = req.user?.id;
 
-//     // 3. Get submitted form data
-//     const {
-//       ownerName,
-//       accountType,
-//       category,
-//       tradeLicense,
-//       phone,
-//       complianceNote,
-//     } = req.body;
+    if (!merchantId) {
+      return res.status(401).json({
+        success: false,
+        message: "Merchant authentication required.",
+      });
+    }
 
-//     // 4. Basic validation
-//     if (!ownerName || !accountType || !category || !tradeLicense || !phone) {
-//       return res.status(400).json({
-//         success: false,
-//         message: "All fields are required.",
-//       });
-//     }
+    // Get validated request data
+    const {
+      ownerName,
+      email,
+      phone,
+      password,
+      sellerType,
+      nidNumber,
+      tradeLicenseCode,
+      complianceNote,
+    } = req.body || {};
 
-//     if (
-//       !Number.isSafeInteger(Number(applicationId)) ||
-//       Number(applicationId) <= 0
-//     ) {
-//       return res.status(400).json({
-//         success: false,
-//         message: "Invalid application ID.",
-//       });
-//     }
+    // Hash optional password
+    let passwordHash = null;
 
-//     // 5. Call model
-//     const result = await resubmitMerchantApplication(userId, applicationId, {
-//       ownerName,
-//       accountType,
-//       category,
-//       tradeLicense,
-//       phone,
-//       complianceNote,
-//     });
+    if (password) {
+      passwordHash = await bcrypt.hash(password, 12);
+    }
 
-//     // 6. Send successful response
-//     return res.status(200).json({
-//       success: true,
-//       message: "Merchant application resubmitted successfully.",
-//       application: result.application,
-//       version: result.version,
-//     });
-//   } catch (error) {
-//     console.error("Merchant resubmission error:", error);
-//     next(error);
-//   }
-// };
+    // 4. Get permanent document URLs
+    const documents = req.files || {};
+
+    const nidFrontUrl = documents.nidFront?.[0] || null;
+    const nidBackUrl = documents.nidBack?.[0] || null;
+    const ownerPhotoUrl = documents.ownerPhoto?.[0] || null;
+    const tradeLicenseDocumentUrl = documents.tradeLicense?.[0] || null;
+
+    if (
+      !nidFrontUrl ||
+      !nidBackUrl ||
+      !ownerPhotoUrl ||
+      !tradeLicenseDocumentUrl
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "All four updated merchant documents are required.",
+      });
+    }
+
+    // 5. Prepare shared model data
+    const merchantData = {
+      merchantId,
+      ownerName,
+      email,
+      phone,
+      passwordHash,
+      sellerType,
+      nidNumber,
+      nidFrontUrl,
+      nidBackUrl,
+      ownerPhotoUrl,
+      tradeLicenseCode,
+      tradeLicenseDocumentUrl,
+      complianceNote:
+        typeof complianceNote === "string" ? complianceNote.trim() : null,
+    };
+
+    // 6. Connect to database
+    client = await pool.connect();
+
+    // 7. Start transaction
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    // Find and lock rejected application
+    const applicationCheck = await findRejectedMerchantApplicationModel(
+      client,
+      merchantId,
+    );
+
+    if (applicationCheck.notFound) {
+      const error = new Error("Merchant application not found.");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    if (applicationCheck.conflict) {
+      const error = new Error(
+        `Your application cannot be resubmitted while its status is ${applicationCheck.currentStatus}.`,
+      );
+      error.statusCode = 409;
+      throw error;
+    }
+
+    // Add application ID for the next models
+    merchantData.applicationId = applicationCheck.applicationId;
+
+    // Update user account
+    const account = await updateMerchantAccountModel(client, merchantData);
+
+    if (!account) {
+      const error = new Error("Merchant account not found.");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    // Update existing merchant application
+    const application = await updateMerchantApplicationModel(
+      client,
+      merchantData,
+    );
+
+    if (!application) {
+      throw new Error("Failed to update merchant application.");
+    }
+
+    // Create resubmission history
+    const submission = await createMerchantApplicationResubmissionModel(
+      client,
+      merchantData,
+    );
+
+    // Commit transaction
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    return res.status(200).json({
+      success: true,
+      message: "Merchant application resubmitted successfully.",
+      data: {
+        account,
+        application,
+        submission,
+      },
+    });
+  } catch (error) {
+    console.log(error);
+
+    // Rollback only when transaction is active
+    if (client && transactionStarted) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error("Transaction rollback failed:", rollbackError);
+      }
+
+      transactionStarted = false;
+    }
+
+    console.error("Merchant application resubmission error:", error);
+
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    next(error);
+  } finally {
+    client?.release();
+  }
+};
 
 // // Create Merchant Store
 // export const postMerchantStore = async (req, res) => {

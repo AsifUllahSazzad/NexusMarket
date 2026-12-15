@@ -1,7 +1,13 @@
 import { Router } from "express";
 
 import { authenticateToken } from "../middleware/authenticateToken.js";
-import { getMerchantProfile } from "../controllers/merchant.application.controller.js";
+import {
+  getMerchantProfile,
+  resubmitMerchantApplicationController,
+} from "../controllers/merchant.application.controller.js";
+import { merchantDocumentUpload } from "../middleware/merchantUpload.middleware.js";
+import { validateMerchantResubmission } from "../validators/merchantResubmitValidator.js";
+import { validate } from "../middleware/validate.middleware.js";
 
 const router = Router();
 
@@ -11,11 +17,14 @@ router.use(authenticateToken);
 // Get Single Merchant Profile
 router.get("/profile", getMerchantProfile);
 
-// // Resubmit Merchant Application
-// router.post(
-//   "/applications/:applicationId/resubmit",
-//   resubmitMerchantApplicationController,
-// );
+// Resubmit Merchant Application
+router.patch(
+  "/application/resubmit",
+  merchantDocumentUpload,
+  validateMerchantResubmission,
+  validate,
+  resubmitMerchantApplicationController,
+);
 
 // // Create Store Profile
 // router.put("/store/profile", storeValidation, validate, postMerchantStore);
