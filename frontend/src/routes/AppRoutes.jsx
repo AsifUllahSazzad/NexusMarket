@@ -21,7 +21,7 @@ const router = createBrowserRouter([
       },
       {
         path: "/register/merchant",
-        element: <MerchantRegistration/>,
+        element: <MerchantRegistration />,
       },
       {
         path: "/login",

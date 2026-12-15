@@ -186,14 +186,25 @@ export const DocumentUploadField = ({
                   picture_as_pdf
                 </span>
               </div>
-            ) : (
+            ) : fileData.previewUrl ? (
               <img
                 src={fileData.previewUrl}
                 alt={label}
+                referrerPolicy="no-referrer"
                 className={`w-12 h-12 object-cover border border-outline-variant/50 shrink-0 ${
                   isPortrait ? "rounded-full" : "rounded-xl"
                 }`}
               />
+            ) : (
+              <div
+                className={`w-12 h-12 bg-surface-container-lowest border border-outline-variant/60 text-primary flex items-center justify-center shrink-0 ${
+                  isPortrait ? "rounded-full" : "rounded-xl"
+                }`}
+              >
+                <span className="material-symbols-outlined text-xl">
+                  {isPortrait ? "face" : "image"}
+                </span>
+              </div>
             )}
 
             <div className="min-w-0">
@@ -204,7 +215,11 @@ export const DocumentUploadField = ({
                 <span className="material-symbols-outlined text-[13px]">
                   check_circle
                 </span>
-                <span>Attached · {formatFileSize(fileData.size)}</span>
+                <span>
+                  {fileData.size
+                    ? `Attached · ${formatFileSize(fileData.size)}`
+                    : "On file"}
+                </span>
               </p>
             </div>
           </div>

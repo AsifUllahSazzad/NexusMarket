@@ -1,40 +1,81 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router";
 
-export const MerchantPending = ({ application }) => {
-  function formatSubmittedAt(iso, timeZone = "Asia/Dhaka") {
-    if (!iso) {
-      return "Date unavailable";
+const REVIEW_WINDOW_HOURS = 48;
+const REVIEW_WINDOW_SECONDS = REVIEW_WINDOW_HOURS * 3600;
+const REVIEW_WINDOW_MS = REVIEW_WINDOW_SECONDS * 1000;
+
+const getReviewStartMs = (appId, explicitTimestamp) => {
+  const storageKey = `nexus_merchant_review_start_${appId}`;
+  if (typeof explicitTimestamp === "number" && explicitTimestamp > 0) {
+    try {
+      localStorage.setItem(storageKey, String(explicitTimestamp));
+    } catch {
+      // ignore storage quota errors
     }
-
-    const d = new Date(iso);
-
-    if (Number.isNaN(d.getTime())) {
-      return "Date unavailable";
-    }
-
-    const date = new Intl.DateTimeFormat("en-GB", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      timeZone,
-    }).format(d);
-
-    const time = new Intl.DateTimeFormat("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: true,
-      timeZone,
-    }).format(d);
-
-    return `${date} || ${time}`;
+    return explicitTimestamp;
   }
 
-  const navigate = useNavigate();
+  try {
+    const saved = Number(localStorage.getItem(storageKey));
+    if (
+      Number.isFinite(saved) &&
+      saved > 0 &&
+      Date.now() - saved <= REVIEW_WINDOW_MS + 60000
+    ) {
+      return saved;
+    }
+  } catch {
+    // ignore storage access errors
+  }
 
+  const now = Date.now();
+  try {
+    localStorage.setItem(storageKey, String(now));
+  } catch {
+    // ignore storage quota errors
+  }
+  return now;
+};
+
+export const MerchantPending = ({
+  application = {},
+  onUpdateApplication = () => {},
+  onStatusChange = () => {},
+  onNavigate = () => {},
+}) => {
+  const applicationId = application.applicationId || "NM-2026-00125";
   const [supportNotice, setSupportNotice] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [expeditedRequested, setExpeditedRequested] = useState(false);
+  const [reviewStartMs, setReviewStartMs] = useState(() =>
+    getReviewStartMs(applicationId, application.submittedTimestamp),
+  );
+  const [remainingSeconds, setRemainingSeconds] = useState(() => {
+    const elapsed = Math.max(
+      0,
+      Date.now() -
+        getReviewStartMs(applicationId, application.submittedTimestamp),
+    );
+    return Math.min(
+      REVIEW_WINDOW_SECONDS,
+      Math.max(0, Math.ceil((REVIEW_WINDOW_MS - elapsed) / 1000)),
+    );
+  });
+
+  useEffect(() => {
+    const startMs = getReviewStartMs(
+      applicationId,
+      application.submittedTimestamp,
+    );
+    setReviewStartMs(startMs);
+    const elapsed = Math.max(0, Date.now() - startMs);
+    setRemainingSeconds(
+      Math.min(
+        REVIEW_WINDOW_SECONDS,
+        Math.max(0, Math.ceil((REVIEW_WINDOW_MS - elapsed) / 1000)),
+      ),
+    );
+  }, [applicationId, application.submittedTimestamp]);
 
   const formatClockTime = (date) =>
     date.toLocaleTimeString([], {
@@ -47,121 +88,260 @@ export const MerchantPending = ({ application }) => {
     formatClockTime(new Date()),
   );
 
-  // Remaining time set
-  const REVIEW_DURATION = 48 * 60 * 60 * 1000;
-
-  const calculateRemainingSeconds = () => {
-    const submittedAt = new Date(application?.submitted_at).getTime();
-
-    if (!Number.isFinite(submittedAt)) {
-      return null;
-    }
-
-    const deadline = submittedAt + REVIEW_DURATION;
-
-    return Math.max(0, Math.floor((deadline - Date.now()) / 1000));
-  };
-
-  const [remainingSeconds, setRemainingSeconds] = useState(() =>
-    calculateRemainingSeconds(),
-  );
-
+  // Real-time 48-hour countdown clock synced to submission timestamp
   useEffect(() => {
-    const updateCountdown = () => {
-      setRemainingSeconds(calculateRemainingSeconds());
+    const syncClock = () => {
+      const elapsed = Math.max(0, Date.now() - reviewStartMs);
+      const remaining = Math.min(
+        REVIEW_WINDOW_SECONDS,
+        Math.max(0, Math.ceil((REVIEW_WINDOW_MS - elapsed) / 1000)),
+      );
+      setRemainingSeconds(remaining);
     };
 
-    updateCountdown();
-
-    const timer = setInterval(updateCountdown, 1000);
-
+    syncClock();
+    const timer = setInterval(syncClock, 1000);
     return () => clearInterval(timer);
-  }, [application.submitted_at]);
+  }, [reviewStartMs]);
+
+  const elapsedSeconds = REVIEW_WINDOW_SECONDS - remainingSeconds;
+  const isExpired = remainingSeconds <= 0;
+  const progressPercent = isExpired
+    ? 100
+    : Math.min(99, Math.floor((elapsedSeconds / REVIEW_WINDOW_SECONDS) * 100));
+
+  // Automatically reject if an admin does not approve within 48 hours
+  useEffect(() => {
+    if (!isExpired) return undefined;
+    const rejectTimer = setTimeout(() => {
+      onUpdateApplication({
+        rejectionReason:
+          "This merchant application was automatically rejected because it was not approved by an administrator within the 48-hour review window. Please verify your credentials and resubmit.",
+      });
+      onStatusChange("rejected");
+    }, 1800);
+    return () => clearTimeout(rejectTimer);
+  }, [isExpired, onUpdateApplication, onStatusChange]);
+
+  const activeStageNumber = isExpired ? 3 : progressPercent >= 75 ? 3 : 2;
 
   const formatCountdown = (totalSecs) => {
-    if (totalSecs === null || !Number.isFinite(totalSecs)) {
-      return "Time unavailable";
-    }
-
     const hrs = Math.floor(totalSecs / 3600);
     const mins = Math.floor((totalSecs % 3600) / 60);
     const secs = totalSecs % 60;
-
     const pad = (n) => String(n).padStart(2, "0");
-
     return `${pad(hrs)}h : ${pad(mins)}m : ${pad(secs)}s`;
   };
+
+  const submittedDate = application.submittedAt || "14 December 2026";
+  const currentStatusText = isExpired ? "Auto-Rejected" : "Pending";
+  const estimatedReviewText = expeditedRequested
+    ? "Priority · 24–48 Hours"
+    : "24–48 Hours";
+
+  const verificationSteps = [
+    {
+      step: "1",
+      shortLabel: "Submitted",
+      title: "1. Application Submitted",
+      status: "Completed",
+      detail: "Your application and documents have been received.",
+      meta: `Applicant: ${application.ownerName || "Tanvir Ahmed"} · NID ${application.nidNumber || "1992269102847"}`,
+      state: "completed",
+    },
+    {
+      step: "2",
+      shortLabel: "Verification",
+      title: "2. Document Verification",
+      status: progressPercent >= 75 ? "Completed" : "In Progress",
+      detail: "Our team is reviewing your business credentials.",
+      meta: `Trade License ${application.tradeLicense || "TRAD/DNCC/01928"}${
+        application.documents?.tradeLicenseFileName
+          ? ` · ${application.documents.tradeLicenseFileName}`
+          : ""
+      }`,
+      state: progressPercent >= 75 ? "completed" : "current",
+    },
+    {
+      step: "3",
+      shortLabel: "Approval",
+      title: "3. Final Approval",
+      status: isExpired
+        ? "Auto-Rejected"
+        : progressPercent >= 75
+          ? "In Progress"
+          : "Waiting",
+      detail: isExpired
+        ? "Not accepted by an admin within 48 hours. Application automatically rejected."
+        : "Waiting for admin approval. Applications not accepted within 48 hours are automatically rejected.",
+      meta: `Dispatching decision notice to ${application.email || "merchant@nexus.market"}`,
+      state: isExpired
+        ? "rejected"
+        : progressPercent >= 75
+          ? "current"
+          : "upcoming",
+    },
+  ];
+
+  const activeStageObj =
+    verificationSteps[activeStageNumber - 1] || verificationSteps[1];
+
+  const applicationInfoCards = [
+    {
+      index: "01",
+      icon: "tag",
+      label: "Application ID",
+      value: applicationId,
+      subvalue: application.ownerName || "Tanvir Ahmed",
+      mono: true,
+    },
+    {
+      index: "02",
+      icon: "calendar_today",
+      label: "Submitted Date",
+      value: submittedDate,
+      subvalue: application.sellerType || "Registered Business",
+    },
+    {
+      index: "03",
+      icon: "pending_actions",
+      label: "Current Status",
+      value: currentStatusText,
+      subvalue: isExpired
+        ? "48-hour window expired"
+        : "Under compliance review",
+      accent: isExpired ? "error" : "amber",
+    },
+    {
+      index: "04",
+      icon: "schedule",
+      label: "Estimated Review",
+      value: estimatedReviewText,
+      subvalue: isExpired
+        ? "Auto-rejected at 48h limit"
+        : `48h clock · ${formatCountdown(remainingSeconds)}`,
+      mono: true,
+    },
+  ];
+
+  const submittedCredentials = [
+    {
+      label: "Merchant Owner",
+      value: application.ownerName || "Tanvir Ahmed",
+    },
+    {
+      label: "Account Classification",
+      value: application.sellerType || "Registered Business",
+    },
+    {
+      label: "NID Number",
+      value: application.nidNumber || "1992269102847",
+      mono: true,
+    },
+    {
+      label: "Trade License No.",
+      value: application.tradeLicense || "TRAD/DNCC/01928",
+      mono: true,
+    },
+    {
+      label: "Verification Contact",
+      value: `${application.phone || "+880 1712 000000"} · ${application.email || "merchant@nexus.market"}`,
+    },
+  ];
 
   const handleRefreshStatus = () => {
     if (isRefreshing) return;
     setIsRefreshing(true);
     setTimeout(() => {
+      const elapsed = Math.max(0, Date.now() - reviewStartMs);
+      const remaining = Math.min(
+        REVIEW_WINDOW_SECONDS,
+        Math.max(0, Math.ceil((REVIEW_WINDOW_MS - elapsed) / 1000)),
+      );
+      const livePercent =
+        remaining <= 0
+          ? 100
+          : Math.min(
+              99,
+              Math.floor(
+                ((REVIEW_WINDOW_SECONDS - remaining) / REVIEW_WINDOW_SECONDS) *
+                  100,
+              ),
+            );
+      setRemainingSeconds(remaining);
       const checkedTime = formatClockTime(new Date());
       setLastCheckedAt(checkedTime);
       setIsRefreshing(false);
       setSupportNotice(
-        `Status refreshed at ${checkedTime} — Ref #${application.application_id} is actively in Stage 2 (Commercial Compliance Vetting).`,
+        `Status synced at ${checkedTime} — ${applicationId} is at ${livePercent}% (${formatCountdown(remaining)} remaining in 48-hour review).`,
       );
-    }, 550);
+    }, 450);
   };
 
-  const verificationSteps = [
-    {
-      step: "01",
-      title: "Application & Merchant Profile Submitted",
-      detail: `Business profile and contact records received for ${application.store_name}.`,
-      timing: "Completed",
-      state: "completed",
-    },
-    {
-      step: "02",
-      title: "Commercial Compliance & Trade License Vetting",
-      detail: `Cross-checking Trade License / BIN (${application.trade_license}) with registry records.`,
-      timing: "In Progress · 24–48h SLA",
-      state: "current",
-    },
-    {
-      step: "03",
-      title: "Escrow Vault & Settlement Bank Verification",
-      detail:
-        "Configuring automated bKash, Nagad, and bi-weekly bank settlement routing.",
-      timing: "Next Stage",
-      state: "upcoming",
-    },
-    {
-      step: "04",
-      title: "Storefront & Seller Control Panel Activation",
-      detail:
-        "Unlock product publishing, order fulfillment, and 0% Month-1 commission.",
-      timing: "Pending Approval",
-      state: "upcoming",
-    },
-  ];
+  const handleExpedite = () => {
+    setExpeditedRequested(true);
+    setLastCheckedAt(formatClockTime(new Date()));
+    setSupportNotice(
+      `Priority review flag logged for ${applicationId}. Your 48-hour verification clock continues running.`,
+    );
+  };
 
   return (
-    <div className="w-full max-w-[1380px] mx-auto px-gutter py-space-lg flex flex-col gap-6">
-      {/* Top Bar */}
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-outline-variant/50">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-xs text-on-surface-variant mb-1">
-            <span>NexusMarket Seller</span>
-            <span aria-hidden="true">/</span>
-            <span className="truncate">{application.store_name}</span>
-            <span aria-hidden="true">/</span>
-            <span className="text-on-surface font-medium">
-              Application Under Review
+    <div className="w-full max-w-[1280px] mx-auto px-gutter py-space-lg flex flex-col gap-5 sm:gap-6">
+      {/* Top Bar: NexusMarket Under Review + Controls */}
+      <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-outline-variant/50">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
+            <span className="font-bold text-primary">NexusMarket</span>
+            <span aria-hidden="true">·</span>
+            <span
+              className={`font-semibold ${
+                isExpired ? "text-error" : "text-amber-700 dark:text-amber-400"
+              }`}
+            >
+              {isExpired ? "Auto-Rejected" : "Under Review"}
             </span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono tabular-nums">{applicationId}</span>
           </div>
-          <h1 className="font-headline-lg text-2xl font-bold text-on-surface tracking-tight">
+          <h1 className="font-headline-lg text-2xl sm:text-3xl font-extrabold text-on-surface tracking-tight">
             Application Under Review
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 shrink-0 w-full lg:w-auto">
+          <div
+            className="grid grid-cols-3 sm:flex items-center gap-1 p-1 bg-surface-container-low border border-outline-variant/50 rounded-xl text-xs w-full sm:w-auto"
+            role="group"
+            aria-label="Preview merchant application status"
+          >
+            {[
+              { id: "pending", label: "Pending" },
+              { id: "rejected", label: "Rejected" },
+              { id: "approved", label: "Approved" },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setSupportNotice("");
+                  onStatusChange(item.id);
+                }}
+                className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  item.id === "pending"
+                    ? "bg-surface-container-lowest text-on-surface shadow-xs font-semibold"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
           <button
             type="button"
-            onClick={() => navigate("/login")}
-            className="px-3.5 py-2 rounded-xl border border-outline-variant/60 hover:border-outline text-xs font-medium text-on-surface hover:bg-surface-container-low transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+            onClick={() => onNavigate("signin", { role: "merchant" })}
+            className="min-h-[42px] sm:min-h-0 px-3.5 py-2 rounded-xl border border-outline-variant/60 hover:border-outline text-xs font-medium text-on-surface hover:bg-surface-container-low transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span className="material-symbols-outlined text-sm">logout</span>
             <span>Logout</span>
@@ -174,218 +354,421 @@ export const MerchantPending = ({ application }) => {
           role="status"
           className="px-4 py-3 rounded-2xl bg-surface-container-lowest border border-primary/35 text-xs text-on-surface flex items-center justify-between gap-3"
         >
-          <div className="flex items-center gap-2.5">
-            <span className="material-symbols-outlined text-base text-primary">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="material-symbols-outlined text-base text-primary shrink-0">
               support_agent
             </span>
-            <span>{supportNotice}</span>
+            <span className="leading-relaxed">{supportNotice}</span>
           </div>
           <button
             type="button"
             onClick={() => setSupportNotice("")}
-            className="text-on-surface-variant hover:text-on-surface font-semibold cursor-pointer"
+            className="text-on-surface-variant hover:text-on-surface font-semibold whitespace-nowrap shrink-0 cursor-pointer"
           >
             Dismiss
           </button>
         </div>
       )}
 
-      {/* Atmospheric Commercial Review Hero */}
-      <section className="relative overflow-hidden rounded-3xl border border-amber-500/35 bg-gradient-to-br from-amber-500/[0.09] via-surface-container-lowest to-primary/[0.05] p-6 sm:p-8">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="flex items-start gap-5 max-w-2xl">
-            <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/25 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined text-3xl">
-                hourglass_top
-              </span>
-            </div>
-
-            <div className="space-y-2.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-amber-700 dark:text-amber-400">
-                  <span className="material-symbols-outlined text-sm">
-                    verified_user
-                  </span>
-                  <span>Commercial Verification in Progress</span>
-                </span>
-              </div>
-
-              <h2 className="text-xl sm:text-2xl font-extrabold text-on-surface tracking-tight leading-snug">
-                We&apos;re reviewing {application.store_name} for storefront
-                launch
-              </h2>
-
-              <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
-                Our Dhaka Commercial Compliance Team is validating your Trade
-                License / BIN and payout eligibility. Seller inventory, order
-                dispatch, and withdrawal tools will unlock automatically once
-                approved.
-              </p>
-
-              {/* Horizontal Onboarding Completion Track */}
-              <div className="pt-2 max-w-md space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-medium">
-                  <span className="text-on-surface">Verification Progress</span>
-                  <span className="font-mono tabular-nums text-amber-700 dark:text-amber-400 font-semibold">
-                    Step 2 of 4 · 50%
-                  </span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-surface-container-high overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-amber-500 to-primary transition-all duration-500"
-                    style={{ width: "50%" }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-col items-stretch gap-2.5 shrink-0 w-full lg:w-64">
-            {/* Attractive Live Review Timer & Sync Status Box */}
-            <div className="rounded-2xl border border-amber-500/30 bg-surface-container-lowest/90 px-4 py-3 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-semibold">
-                <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
-                  <span className="material-symbols-outlined text-sm">
-                    timer
-                  </span>
-                  <span>Est. Review Window</span>
-                </span>
-                <span className="text-on-surface-variant font-mono">
-                  48h SLA
-                </span>
-              </div>
-
-              <div className="text-base font-extrabold font-mono tabular-nums tracking-tight text-on-surface">
-                {formatCountdown(remainingSeconds)}
-              </div>
-
-              <div className="flex items-center justify-between text-[11px] text-on-surface-variant pt-0.5 border-t border-outline-variant/40">
-                <span>Last checked</span>
-                <span className="font-mono tabular-nums font-medium text-on-surface">
-                  {lastCheckedAt}
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleRefreshStatus}
-              disabled={isRefreshing}
-              className="w-full px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container disabled:opacity-80 text-on-primary text-xs font-semibold transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
-            >
+      {/* Split Editorial Hero: Welcome + Pending Approval + Live Progress */}
+      <section className="bg-surface-container-lowest border border-outline-variant/60 rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
+        {/* Left Main Welcome & Progress Column */}
+        <div className="lg:col-span-7 p-5 sm:p-8 lg:p-10 flex flex-col justify-between gap-6">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
               <span
-                className={`material-symbols-outlined text-base ${
-                  isRefreshing ? "animate-spin" : ""
+                className={`font-semibold ${
+                  isExpired
+                    ? "text-error"
+                    : "text-amber-700 dark:text-amber-400"
                 }`}
               >
-                refresh
+                {isExpired
+                  ? "48h Window Expired · Auto-Rejected"
+                  : "Pending Approval"}
               </span>
-              <span>
-                {isRefreshing ? "Refreshing Status..." : "Refresh Status"}
+              <span aria-hidden="true" className="text-outline">
+                ·
               </span>
-            </button>
+              <span className="text-on-surface-variant">
+                Merchant Onboarding Desk
+              </span>
+              <span aria-hidden="true" className="text-outline">
+                ·
+              </span>
+              <span className="font-mono tabular-nums text-on-surface-variant">
+                {estimatedReviewText}
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-sm sm:text-base font-semibold text-primary">
+                Thank you for choosing NexusMarket!
+              </p>
+              <h2 className="font-headline-lg text-2xl sm:text-3xl font-extrabold text-on-surface tracking-tight leading-tight max-w-2xl text-balance">
+                {isExpired
+                  ? "This application was not accepted within 48 hours and was automatically rejected"
+                  : "We’re verifying your merchant application and business documents"}
+              </h2>
+            </div>
+
+            <p className="text-sm text-on-surface-variant leading-relaxed max-w-xl">
+              {isExpired
+                ? "Because an administrator did not approve this submission within the 48-hour review window, it has been automatically declined. You can review and resubmit your credentials."
+                : "Your merchant application has been successfully submitted. Applications not approved by an admin within 48 hours are automatically rejected."}
+            </p>
+
+            {/* Live Progress Bar & 3-Step Mini Indicator */}
+            <div className="pt-2 space-y-3 max-w-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-on-surface truncate">
+                  {activeStageObj.title}
+                </span>
+                <span
+                  className={`font-mono tabular-nums font-bold shrink-0 ${
+                    isExpired ? "text-error" : "text-primary"
+                  }`}
+                >
+                  {activeStageObj.status} · {progressPercent}% ·{" "}
+                  {formatCountdown(remainingSeconds)}
+                </span>
+              </div>
+
+              <div
+                role="progressbar"
+                aria-label="Merchant verification progress"
+                aria-valuenow={progressPercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="h-2.5 w-full rounded-full bg-surface-container-high overflow-hidden"
+              >
+                <div
+                  className={`h-full rounded-full transition-all duration-700 ease-out ${
+                    isExpired ? "bg-error" : "bg-primary"
+                  }`}
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                {verificationSteps.map((stepItem) => {
+                  const isDone = stepItem.state === "completed";
+                  const isCurrent = stepItem.state === "current";
+                  const isRejected = stepItem.state === "rejected";
+                  return (
+                    <div
+                      key={stepItem.step}
+                      className="flex items-center justify-between sm:justify-start gap-2 text-xs min-w-0"
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          className={`material-symbols-outlined text-base shrink-0 ${
+                            isDone
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : isRejected
+                                ? "text-error"
+                                : isCurrent
+                                  ? "text-primary animate-spin"
+                                  : "text-outline"
+                          }`}
+                        >
+                          {isDone
+                            ? "check_circle"
+                            : isRejected
+                              ? "cancel"
+                              : isCurrent
+                                ? "sync"
+                                : "radio_button_unchecked"}
+                        </span>
+                        <span
+                          className={`truncate font-medium ${
+                            isDone || isCurrent || isRejected
+                              ? "text-on-surface"
+                              : "text-on-surface-variant"
+                          }`}
+                        >
+                          {stepItem.step}. {stepItem.shortLabel}
+                        </span>
+                      </div>
+                      <span
+                        className={`sm:hidden text-[11px] font-semibold shrink-0 ${
+                          isDone
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : isRejected
+                              ? "text-error"
+                              : isCurrent
+                                ? "text-primary"
+                                : "text-outline"
+                        }`}
+                      >
+                        {stepItem.status}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Primary Business Actions */}
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-2">
+            {isExpired ? (
+              <button
+                type="button"
+                onClick={() => onStatusChange("rejected")}
+                className="min-h-[46px] px-6 py-3 rounded-xl bg-error hover:opacity-90 text-white text-xs sm:text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+              >
+                <span className="material-symbols-outlined text-lg">error</span>
+                <span>View Rejection &amp; Resubmit</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleRefreshStatus}
+                disabled={isRefreshing}
+                className="min-h-[46px] px-6 py-3 rounded-xl bg-primary hover:bg-primary-container disabled:opacity-75 text-on-primary text-xs sm:text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+              >
+                <span
+                  className={`material-symbols-outlined text-lg ${
+                    isRefreshing ? "animate-spin" : ""
+                  }`}
+                >
+                  refresh
+                </span>
+                <span>
+                  {isRefreshing
+                    ? "Checking Status..."
+                    : "Refresh Verification Status"}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
-              onClick={() => navigate("/")}
-              className="w-full px-5 py-2.5 rounded-xl border border-outline-variant/70 bg-surface-container-lowest hover:bg-surface-container-low text-xs font-medium text-on-surface transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              onClick={() => onNavigate("home")}
+              className="min-h-[46px] px-5 py-3 rounded-xl border border-outline-variant/70 hover:bg-surface-container-low text-xs sm:text-sm font-medium text-on-surface transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span className="material-symbols-outlined text-base">
+              <span className="material-symbols-outlined text-lg">
                 storefront
               </span>
-              <span>Browse Marketplace</span>
+              <span>Browse NexusMarket</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Right Column: Live Review Desk Monitor & Priority SLA */}
+        <div className="lg:col-span-5 bg-surface-container-low/65 border-t lg:border-t-0 lg:border-l border-outline-variant/50 p-5 sm:p-8 flex flex-col justify-between gap-5">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <div
+                  className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                    isExpired
+                      ? "bg-error/12 text-error"
+                      : "bg-primary/12 text-primary"
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-xl">
+                    {isExpired ? "gpp_bad" : "hourglass_top"}
+                  </span>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-on-surface">
+                    Compliance Review Summary
+                  </p>
+                  <p className="text-[11px] text-on-surface-variant">
+                    {expeditedRequested
+                      ? "Priority Business Queue"
+                      : "Standard Verification Queue"}
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`text-xs font-mono tabular-nums font-bold ${
+                  isExpired ? "text-error" : "text-primary"
+                }`}
+              >
+                {progressPercent}%
+              </span>
+            </div>
+
+            <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 sm:p-5 space-y-4">
+              <div>
+                <p className="text-[11px] font-medium text-on-surface-variant">
+                  48-Hour Verification Clock
+                </p>
+                <p
+                  className={`text-2xl font-extrabold font-mono tabular-nums tracking-tight mt-1 ${
+                    isExpired ? "text-error" : "text-on-surface"
+                  }`}
+                >
+                  {isExpired
+                    ? "00h : 00m : 00s"
+                    : formatCountdown(remainingSeconds)}
+                </p>
+                <p className="text-[11px] text-on-surface-variant mt-1">
+                  Auto-rejected if not accepted by an admin within 48 hours.
+                </p>
+              </div>
+
+              <div className="space-y-2.5 pt-3 border-t border-outline-variant/40 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-on-surface-variant">
+                    Application ID
+                  </span>
+                  <span className="font-mono tabular-nums font-semibold text-on-surface">
+                    {applicationId}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-on-surface-variant">
+                    Submitted Date
+                  </span>
+                  <span className="font-medium text-on-surface text-right">
+                    {submittedDate}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-on-surface-variant">
+                    Current Status
+                  </span>
+                  <span
+                    className={`font-semibold ${
+                      isExpired
+                        ? "text-error"
+                        : "text-amber-700 dark:text-amber-400"
+                    }`}
+                  >
+                    {currentStatusText}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-on-surface-variant">Last Synced</span>
+                  <span className="font-mono tabular-nums font-medium text-on-surface">
+                    {lastCheckedAt}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3 pt-2 border-t border-outline-variant/40">
+            <p className="text-xs text-on-surface-variant leading-relaxed">
+              Preparing an upcoming product launch? Request priority
+              verification for accelerated commercial document review.
+            </p>
+            <button
+              type="button"
+              onClick={handleExpedite}
+              disabled={expeditedRequested || isExpired}
+              className="w-full min-h-[44px] py-2.5 px-4 rounded-xl border border-outline-variant/70 bg-surface-container-lowest hover:border-primary hover:bg-surface-container-low disabled:opacity-60 text-xs font-semibold text-on-surface transition-colors flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-base text-primary">
+                bolt
+              </span>
+              <span>
+                {expeditedRequested
+                  ? "Priority Review Active"
+                  : "Request Priority Review"}
+              </span>
             </button>
           </div>
         </div>
       </section>
 
-      {/* Application Metadata Strip */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-lg">
-              storefront
-            </span>
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] text-on-surface-variant">
-              Store / Brand Name
-            </p>
-            <p className="text-sm font-bold text-on-surface mt-0.5 truncate">
-              {application.store_name}
-            </p>
-            <p className="text-[11px] text-outline mt-0.5 truncate">
-              Owner: {application.owner_name}
+      {/* Application Information: 4-Column Full-Width Strip */}
+      <section aria-labelledby="application-info-heading" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2
+              id="application-info-heading"
+              className="text-base font-bold text-on-surface"
+            >
+              Application Information
+            </h2>
+            <p className="text-xs text-on-surface-variant">
+              Official submission details logged with the NexusMarket onboarding
+              desk
             </p>
           </div>
+          <span className="text-xs font-mono tabular-nums text-on-surface-variant">
+            Ref · {applicationId}
+          </span>
         </div>
 
-        <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl bg-secondary/10 text-secondary flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-lg">category</span>
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] text-on-surface-variant">
-              Primary Category
-            </p>
-            <p className="text-sm font-bold text-on-surface mt-0.5 truncate">
-              {application.category}
-            </p>
-            <p className="text-[11px] text-outline mt-0.5 truncate">
-              {application.email}
-            </p>
-          </div>
-        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {applicationInfoCards.map((card) => (
+            <div
+              key={card.index}
+              className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 flex flex-col gap-3"
+            >
+              <div className="flex items-center justify-between">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                    card.accent === "error"
+                      ? "bg-error/12 text-error"
+                      : card.accent === "emerald"
+                        ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                        : card.accent === "amber"
+                          ? "bg-amber-500/12 text-amber-700 dark:text-amber-400"
+                          : "bg-primary/10 text-primary"
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-lg">
+                    {card.icon}
+                  </span>
+                </div>
+                <span className="text-[11px] font-mono tabular-nums font-semibold text-outline">
+                  {card.index}
+                </span>
+              </div>
 
-        <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-lg">badge</span>
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] text-on-surface-variant">
-              Trade License / BIN
-            </p>
-            <p className="text-sm font-bold text-on-surface font-mono tabular-nums mt-0.5 truncate">
-              {application.trade_license}
-            </p>
-            <p className="text-[11px] text-outline mt-0.5 font-mono tabular-nums truncate">
-              {application.phone}
-            </p>
-          </div>
-        </div>
-
-        <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl bg-surface-container-low text-on-surface-variant flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-lg">schedule</span>
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] text-on-surface-variant">
-              Estimated Decision SLA
-            </p>
-            <p className="text-sm font-bold text-on-surface font-mono tabular-nums mt-0.5">
-              24–48 Hours
-            </p>
-            <p className="text-[11px] text-outline mt-0.5 truncate">
-              Submitted: {formatSubmittedAt(application.submitted_at)}
-            </p>
-          </div>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-[11px] text-on-surface-variant">
+                  {card.label}
+                </p>
+                <p
+                  className={`text-sm font-bold truncate ${
+                    card.accent === "error"
+                      ? "text-error"
+                      : card.accent === "emerald"
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : card.accent === "amber"
+                          ? "text-amber-700 dark:text-amber-400"
+                          : "text-on-surface"
+                  } ${card.mono ? "font-mono tabular-nums" : ""}`}
+                >
+                  {card.value}
+                </p>
+                <p
+                  className={`text-xs text-outline truncate ${
+                    card.mono ? "font-mono tabular-nums" : ""
+                  }`}
+                >
+                  {card.subvalue}
+                </p>
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 
-      {/* Main Two-Column Review Breakdown */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-6 space-y-5">
-          <div className="flex items-center justify-between gap-3 pb-3 border-b border-outline-variant/40">
+      {/* Bottom Split: Verification Progress (Left 7 Cols) + Business Readiness & Payouts (Right 5 Cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+        {/* Verification Progress Timeline */}
+        <section className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 sm:p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-outline-variant/40">
             <div>
               <h3 className="text-base font-bold text-on-surface">
-                Commercial Vetting Pipeline
+                Verification Progress
               </h3>
               <p className="text-xs text-on-surface-variant mt-0.5">
-                Live verification milestones for your merchant account
+                Live milestone tracker from document intake to storefront
+                activation
               </p>
             </div>
-            <span className="text-xs font-mono tabular-nums font-semibold text-amber-600 dark:text-amber-400">
-              Queue: Standard 48h
+            <span className="text-xs font-mono tabular-nums font-semibold text-primary">
+              Step {activeStageNumber} of 3 · {progressPercent}%
             </span>
           </div>
 
@@ -393,6 +776,7 @@ export const MerchantPending = ({ application }) => {
             {verificationSteps.map((item, idx) => {
               const isDone = item.state === "completed";
               const isCurrent = item.state === "current";
+              const isRejected = item.state === "rejected";
               const isLast = idx === verificationSteps.length - 1;
 
               return (
@@ -403,49 +787,62 @@ export const MerchantPending = ({ application }) => {
                   {!isLast && (
                     <div
                       aria-hidden="true"
-                      className={`absolute left-[15px] top-8 bottom-0 w-px ${
-                        isDone ? "bg-emerald-500/40" : "bg-outline-variant/50"
+                      className={`absolute left-[17px] top-9 bottom-0 w-px transition-colors duration-500 ${
+                        isDone ? "bg-emerald-500/45" : "bg-outline-variant/50"
                       }`}
                     />
                   )}
 
                   <div
-                    className={`relative z-10 w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                    className={`relative z-10 w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors duration-300 ${
                       isDone
                         ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-                        : isCurrent
-                          ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/35"
-                          : "bg-surface-container-low text-outline border border-outline-variant/50"
+                        : isRejected
+                          ? "bg-error/12 text-error border border-error/30"
+                          : isCurrent
+                            ? "bg-primary/15 text-primary border border-primary/35"
+                            : "bg-surface-container-low text-outline border border-outline-variant/50"
                     }`}
                   >
-                    <span className="material-symbols-outlined text-base">
+                    <span
+                      className={`material-symbols-outlined text-lg ${
+                        isCurrent ? "animate-spin" : ""
+                      }`}
+                    >
                       {isDone
                         ? "check_circle"
-                        : isCurrent
-                          ? "hourglass_top"
-                          : "radio_button_unchecked"}
+                        : isRejected
+                          ? "cancel"
+                          : isCurrent
+                            ? "sync"
+                            : "radio_button_unchecked"}
                     </span>
                   </div>
 
                   <div className="min-w-0 flex-1 pt-0.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs font-bold text-on-surface">
-                        {item.step}. {item.title}
+                      <p className="text-sm font-bold text-on-surface">
+                        {item.title}
                       </p>
                       <span
-                        className={`text-[11px] font-semibold ${
+                        className={`text-xs font-semibold ${
                           isDone
                             ? "text-emerald-600 dark:text-emerald-400"
-                            : isCurrent
-                              ? "text-amber-600 dark:text-amber-400"
-                              : "text-outline"
+                            : isRejected
+                              ? "text-error"
+                              : isCurrent
+                                ? "text-primary"
+                                : "text-outline"
                         }`}
                       >
-                        {item.timing}
+                        {item.status}
                       </span>
                     </div>
                     <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">
                       {item.detail}
+                    </p>
+                    <p className="text-[11px] font-mono tabular-nums text-outline mt-1.5 truncate">
+                      {item.meta}
                     </p>
                   </div>
                 </div>
@@ -454,84 +851,91 @@ export const MerchantPending = ({ application }) => {
           </div>
         </section>
 
-        <section className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-6 space-y-5 text-xs">
+        {/* Right Column: Submitted Credentials & Business Launch Benefits */}
+        <section className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 sm:p-6 space-y-5 text-xs">
           <div className="pb-3 border-b border-outline-variant/40">
             <h3 className="text-base font-bold text-on-surface">
-              Seller Launch Perks & Updates
+              Submitted Business &amp; KYC File
             </h3>
             <p className="text-xs text-on-surface-variant mt-0.5">
-              What unlocks automatically upon verification approval
+              Credentials under verification for storefront activation
             </p>
           </div>
 
-          <div className="space-y-3.5">
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-surface-container-low/70">
-              <span className="material-symbols-outlined text-lg text-primary shrink-0 mt-0.5">
-                mark_email_read
-              </span>
-              <div>
-                <p className="font-semibold text-on-surface">
-                  Instant Approval Alerts
-                </p>
-                <p className="text-on-surface-variant mt-0.5 leading-relaxed">
-                  Email & SMS notification dispatched to{" "}
-                  <span className="font-medium text-on-surface">
-                    {application.email}
-                  </span>{" "}
-                  immediately after compliance sign-off.
-                </p>
+          <div className="space-y-2.5">
+            {submittedCredentials.map((row) => (
+              <div
+                key={row.label}
+                className="flex items-center justify-between gap-3 py-2 border-b border-outline-variant/35 last:border-b-0"
+              >
+                <span className="text-on-surface-variant shrink-0">
+                  {row.label}
+                </span>
+                <span
+                  className={`font-semibold text-on-surface text-right truncate ${
+                    row.mono ? "font-mono tabular-nums" : ""
+                  }`}
+                >
+                  {row.value}
+                </span>
               </div>
-            </div>
+            ))}
+          </div>
 
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-surface-container-low/70">
-              <span className="material-symbols-outlined text-lg text-secondary shrink-0 mt-0.5">
-                percent
-              </span>
-              <div>
-                <p className="font-semibold text-on-surface">
-                  0% Month-1 Seller Commission
-                </p>
-                <p className="text-on-surface-variant mt-0.5 leading-relaxed">
-                  Your 30-day fee waiver starts on activation day — not while
-                  your application is in review.
-                </p>
+          <div className="pt-2 border-t border-outline-variant/40 space-y-3">
+            <p className="text-xs font-bold text-on-surface">
+              Unlocked Immediately Upon Approval
+            </p>
+
+            <div className="space-y-2.5">
+              <div className="flex items-start gap-3 p-3.5 rounded-xl bg-surface-container-low/70">
+                <span className="material-symbols-outlined text-lg text-primary shrink-0 mt-0.5">
+                  percent
+                </span>
+                <div>
+                  <p className="font-semibold text-on-surface">
+                    0% Month-1 Commission
+                  </p>
+                  <p className="text-on-surface-variant mt-0.5 leading-relaxed">
+                    Your 30-day fee waiver starts only after final approval and
+                    store activation.
+                  </p>
+                </div>
               </div>
-            </div>
 
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-surface-container-low/70">
-              <span className="material-symbols-outlined text-lg text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">
-                account_balance_wallet
-              </span>
-              <div>
-                <p className="font-semibold text-on-surface">
-                  Unified Escrow & Payouts
-                </p>
-                <p className="text-on-surface-variant mt-0.5 leading-relaxed">
-                  Direct bi-weekly settlement to bKash Merchant, Nagad, or local
-                  commercial bank accounts.
-                </p>
+              <div className="flex items-start gap-3 p-3.5 rounded-xl bg-surface-container-low/70">
+                <span className="material-symbols-outlined text-lg text-secondary shrink-0 mt-0.5">
+                  local_shipping
+                </span>
+                <div>
+                  <p className="font-semibold text-on-surface">
+                    Nationwide Fulfillment &amp; Alerts
+                  </p>
+                  <p className="text-on-surface-variant mt-0.5 leading-relaxed">
+                    Courier pickup integration and instant approval email sent
+                    to{" "}
+                    <span className="font-medium text-on-surface">
+                      {application.email || "merchant@nexus.market"}
+                    </span>
+                    .
+                  </p>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="pt-2 border-t border-outline-variant/40">
-            <button
-              type="button"
-              onClick={() =>
-                setSupportNotice(
-                  `Priority verification inquiry sent for #${application.application_id}. Our onboarding desk replies within 4 business hours.`,
-                )
-              }
-              className="w-full py-2.5 px-4 rounded-xl border border-outline-variant/70 hover:border-primary hover:bg-surface-container-low text-on-surface font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2"
-            >
-              <span className="material-symbols-outlined text-base text-primary">
-                bolt
-              </span>
-              <span>Request Expedited Review</span>
-            </button>
+          <div className="pt-2 border-t border-outline-variant/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-on-surface-variant">
+              Merchant Compliance Desk
+            </span>
+            <span className="font-semibold text-on-surface font-mono">
+              seller-compliance@nexus.market
+            </span>
           </div>
         </section>
       </div>
     </div>
   );
 };
+
+export default MerchantPending;

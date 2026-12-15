@@ -6,6 +6,7 @@ import {
   DocumentUploadField,
 } from "../auth/RegistrationShared";
 import axios from "axios";
+import { useNavigate } from "react-router";
 
 const SELLER_TYPES = {
   retailer: "Retailer / Reseller",
@@ -17,7 +18,7 @@ const SELLER_TYPES = {
   other: "Other",
 };
 
-const MerchantRegistration = ({ onNavigate = () => {} }) => {
+const MerchantRegistration = () => {
   const [merchantStep, setMerchantStep] = useState(1);
 
   // Step 1 – Account Information
@@ -53,6 +54,8 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
   const [emailAvailability, setEmailAvailability] = useState(null);
 
   const previewUrlsRef = useRef([]);
+
+  const navigate = useNavigate();
 
   useEffect(() => {
     const urlsRef = previewUrlsRef;
@@ -331,37 +334,37 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
     try {
       setIsSubmitting(true);
 
-      // 1. Create FormData
+      // Create FormData
       const formData = new FormData();
 
-      // 2. Account information
+      // Account information
       formData.append("fullLegalName", fullLegalName.trim());
       formData.append("email", email.trim().toLowerCase());
       formData.append("phone", formattedBdPhone);
       formData.append("password", password);
       formData.append("confirmPassword", confirmPassword);
 
-      // 3. Business information
+      // Business information
       formData.append("sellerType", sellerType);
       formData.append("tradeLicenseNumber", tradeLicenseNumber.trim());
 
-      // 4. Identity information
+      // Identity information
       formData.append("nidNumber", nidNumber.replace(/[\s-]/g, ""));
 
-      // 5. User confirmations
+      // User confirmations
       formData.append("infoVerified", String(infoVerified));
       formData.append(
         "sellerAgreementAccepted",
         String(sellerAgreementAccepted),
       );
 
-      // 6. Actual uploaded files
+      // Actual uploaded files
       formData.append("nidFront", nidFrontFile.file);
       formData.append("nidBack", nidBackFile.file);
       formData.append("ownerPhoto", ownerPhotoFile.file);
       formData.append("tradeLicense", tradeLicenseFile.file);
 
-      // 5. Send to Express backend
+      // Send to Express backend
       const response = await axios.post(
         "http://localhost:3000/api/auth/register/merchant",
         formData,
@@ -369,12 +372,24 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
 
       console.log("Merchant Registration Response:", response.data);
 
-      // 6. Success
+      // Save token
+      const token = response.data.token;
+
+      if (!token) {
+        throw new Error("Registration successful, but no token was returned.");
+      }
+
+      localStorage.setItem("token", token);
+
+      // Save user information if needed
+      localStorage.setItem("user", JSON.stringify(response.data.user));
+
+      // Success
       setSuccess(true);
 
       setTimeout(() => {
-        onNavigate("merchant-application-status");
-      }, 1500);
+        navigate("/merchant/application-status");
+      }, 2000);
     } catch (error) {
       console.error(
         "Merchant Registration Error:",
@@ -539,7 +554,7 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
               </div>
               <button
                 type="button"
-                onClick={() => onNavigate("buyer-signup")}
+                onClick={() => navigate("buyer-signup")}
                 className="min-h-[38px] px-3.5 py-2 rounded-xl border border-primary/40 bg-primary/[0.08] hover:bg-primary/15 text-primary text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Buyer Sign Up
@@ -576,7 +591,7 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
                 </span>
                 <button
                   type="button"
-                  onClick={() => onNavigate("signin", { role: "merchant" })}
+                  onClick={() => navigate("signin", { role: "merchant" })}
                   className="text-xs font-semibold text-primary hover:underline whitespace-nowrap cursor-pointer"
                 >
                   Seller Sign In
@@ -659,7 +674,7 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
                       Account Type
                     </span>
                     <span className="font-semibold text-on-surface truncate">
-                      {sellerType}
+                      {SELLER_TYPES[sellerType] ?? sellerType}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-3">
@@ -689,7 +704,7 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
                 <div className="pt-1">
                   <button
                     type="button"
-                    onClick={() => onNavigate("merchant-dashboard")}
+                    onClick={() => navigate("merchant-dashboard")}
                     className="min-h-[44px] px-6 py-2.5 bg-primary hover:bg-primary-container text-on-primary rounded-xl text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <span>View Application Status</span>
@@ -1389,7 +1404,7 @@ const MerchantRegistration = ({ onNavigate = () => {} }) => {
                               Account Type
                             </span>
                             <span className="font-medium text-on-surface truncate">
-                              {sellerType}
+                              {SELLER_TYPES[sellerType] ?? sellerType}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-2">
