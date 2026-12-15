@@ -43,7 +43,9 @@ export const MerchantPending = ({
   onStatusChange = () => {},
   onNavigate = () => {},
 }) => {
-  const applicationId = application.applicationId || "NM-2026-00125";
+  console.log(application);
+
+  const applicationId = "NM-00" + application.id;
   const [supportNotice, setSupportNotice] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [expeditedRequested, setExpeditedRequested] = useState(false);
@@ -133,11 +135,13 @@ export const MerchantPending = ({
     return `${pad(hrs)}h : ${pad(mins)}m : ${pad(secs)}s`;
   };
 
-  const submittedDate = application.submittedAt || "14 December 2026";
+  const submittedDate = application.submittedAt;
   const currentStatusText = isExpired ? "Auto-Rejected" : "Pending";
   const estimatedReviewText = expeditedRequested
     ? "Priority · 24–48 Hours"
     : "24–48 Hours";
+
+  console.log(application.documents);
 
   const verificationSteps = [
     {
@@ -146,18 +150,19 @@ export const MerchantPending = ({
       title: "1. Application Submitted",
       status: "Completed",
       detail: "Your application and documents have been received.",
-      meta: `Applicant: ${application.ownerName || "Tanvir Ahmed"} · NID ${application.nidNumber || "1992269102847"}`,
+      meta: `Applicant: ${application.ownerName} · NID ${application.nidNumber}`,
       state: "completed",
     },
+
     {
       step: "2",
       shortLabel: "Verification",
       title: "2. Document Verification",
       status: progressPercent >= 75 ? "Completed" : "In Progress",
       detail: "Our team is reviewing your business credentials.",
-      meta: `Trade License ${application.tradeLicense || "TRAD/DNCC/01928"}${
-        application.documents?.tradeLicenseFileName
-          ? ` · ${application.documents.tradeLicenseFileName}`
+      meta: `Trade License ${application.tradeLicense}${
+        application.documents?.tradeLicenseDocumentUrl
+          ? ` · ${application.documents.tradeLicenseDocumentUrl}`
           : ""
       }`,
       state: progressPercent >= 75 ? "completed" : "current",
@@ -174,7 +179,7 @@ export const MerchantPending = ({
       detail: isExpired
         ? "Not accepted by an admin within 48 hours. Application automatically rejected."
         : "Waiting for admin approval. Applications not accepted within 48 hours are automatically rejected.",
-      meta: `Dispatching decision notice to ${application.email || "merchant@nexus.market"}`,
+      meta: `Dispatching decision notice to ${application.email}`,
       state: isExpired
         ? "rejected"
         : progressPercent >= 75
@@ -186,13 +191,23 @@ export const MerchantPending = ({
   const activeStageObj =
     verificationSteps[activeStageNumber - 1] || verificationSteps[1];
 
+  const formatSellerType = (value) => {
+    if (!value) return "";
+    return String(value)
+      .replace(/[-_]+/g, " ") // hyphen/underscore -> space
+      .trim()
+      .replace(/\s+/g, " ") // collapse extra spaces
+      .toLowerCase()
+      .replace(/\b\w/g, (char) => char.toUpperCase()); // capitalize each word
+  };
+
   const applicationInfoCards = [
     {
       index: "01",
       icon: "tag",
       label: "Application ID",
       value: applicationId,
-      subvalue: application.ownerName || "Tanvir Ahmed",
+      subvalue: application.ownerName,
       mono: true,
     },
     {
@@ -200,7 +215,7 @@ export const MerchantPending = ({
       icon: "calendar_today",
       label: "Submitted Date",
       value: submittedDate,
-      subvalue: application.sellerType || "Registered Business",
+      subvalue: formatSellerType(application.sellerType),
     },
     {
       index: "03",
@@ -227,25 +242,25 @@ export const MerchantPending = ({
   const submittedCredentials = [
     {
       label: "Merchant Owner",
-      value: application.ownerName || "Tanvir Ahmed",
+      value: application.ownerName,
     },
     {
       label: "Account Classification",
-      value: application.sellerType || "Registered Business",
+      value: formatSellerType(application.sellerType),
     },
     {
       label: "NID Number",
-      value: application.nidNumber || "1992269102847",
+      value: application.nidNumber,
       mono: true,
     },
     {
       label: "Trade License No.",
-      value: application.tradeLicense || "TRAD/DNCC/01928",
+      value: application.tradeLicense,
       mono: true,
     },
     {
       label: "Verification Contact",
-      value: `${application.phone || "+880 1712 000000"} · ${application.email || "merchant@nexus.market"}`,
+      value: `${application.phone} · ${application.email}`,
     },
   ];
 
@@ -310,34 +325,6 @@ export const MerchantPending = ({
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 shrink-0 w-full lg:w-auto">
-          <div
-            className="grid grid-cols-3 sm:flex items-center gap-1 p-1 bg-surface-container-low border border-outline-variant/50 rounded-xl text-xs w-full sm:w-auto"
-            role="group"
-            aria-label="Preview merchant application status"
-          >
-            {[
-              { id: "pending", label: "Pending" },
-              { id: "rejected", label: "Rejected" },
-              { id: "approved", label: "Approved" },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setSupportNotice("");
-                  onStatusChange(item.id);
-                }}
-                className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  item.id === "pending"
-                    ? "bg-surface-container-lowest text-on-surface shadow-xs font-semibold"
-                    : "text-on-surface-variant hover:text-on-surface"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
           <button
             type="button"
             onClick={() => onNavigate("signin", { role: "merchant" })}
@@ -915,7 +902,7 @@ export const MerchantPending = ({
                     Courier pickup integration and instant approval email sent
                     to{" "}
                     <span className="font-medium text-on-surface">
-                      {application.email || "merchant@nexus.market"}
+                      {application.email}
                     </span>
                     .
                   </p>
