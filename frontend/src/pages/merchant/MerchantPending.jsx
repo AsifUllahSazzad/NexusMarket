@@ -40,7 +40,6 @@ const getReviewStartMs = (appId, explicitTimestamp) => {
 
 export const MerchantPending = ({
   application,
-  onUpdateApplication = () => {},
   onStatusChange = () => {},
   onNavigate = () => {},
 }) => {
@@ -113,20 +112,7 @@ export const MerchantPending = ({
     ? 100
     : Math.min(99, Math.floor((elapsedSeconds / REVIEW_WINDOW_SECONDS) * 100));
 
-  // Automatically reject if an admin does not approve within 48 hours
-  useEffect(() => {
-    if (!isExpired) return undefined;
-    const rejectTimer = setTimeout(() => {
-      onUpdateApplication({
-        rejectionReason:
-          "This merchant application was automatically rejected because it was not approved by an administrator within the 48-hour review window. Please verify your credentials and resubmit.",
-      });
-      onStatusChange("rejected");
-    }, 1800);
-    return () => clearTimeout(rejectTimer);
-  }, [isExpired, onUpdateApplication, onStatusChange]);
-
-  const activeStageNumber = isExpired ? 3 : progressPercent >= 75 ? 3 : 2;
+  const activeStageNumber = progressPercent >= 75 ? 3 : 2;
 
   const formatCountdown = (totalSecs) => {
     const hrs = Math.floor(totalSecs / 3600);
@@ -137,7 +123,7 @@ export const MerchantPending = ({
   };
 
   const submittedDate = application.submittedAt;
-  const currentStatusText = isExpired ? "Auto-Rejected" : "Pending";
+  const currentStatusText = "Pending";
   const estimatedReviewText = expeditedRequested
     ? "Priority · 24–48 Hours"
     : "24–48 Hours";
@@ -161,9 +147,9 @@ export const MerchantPending = ({
       title: "2. Document Verification",
       status: progressPercent >= 75 ? "Completed" : "In Progress",
       detail: "Our team is reviewing your business credentials.",
-      meta: `Trade License ${application.tradeLicense}${
-        getFileNameFromUrl(application.documents?.tradeLicenseDocumentUrl)
-      }`,
+      meta: `Trade License ${application.tradeLicense}${getFileNameFromUrl(
+        application.documents?.tradeLicenseDocumentUrl,
+      )}`,
       state: progressPercent >= 75 ? "completed" : "current",
     },
     {
@@ -190,9 +176,6 @@ export const MerchantPending = ({
   const activeStageObj =
     verificationSteps[activeStageNumber - 1] || verificationSteps[1];
 
-
-console.log(application.sellerType)
-
   const applicationInfoCards = [
     {
       index: "01",
@@ -207,7 +190,7 @@ console.log(application.sellerType)
       icon: "calendar_today",
       label: "Submitted Date",
       value: submittedDate,
-      subvalue: application.sellerType,
+      subvalue: application.seller_type,
     },
     {
       index: "03",
@@ -238,7 +221,7 @@ console.log(application.sellerType)
     },
     {
       label: "Account Classification",
-      value: application.sellerType,
+      value: application.seller_type,
     },
     {
       label: "NID Number",
@@ -259,30 +242,10 @@ console.log(application.sellerType)
   const handleRefreshStatus = () => {
     if (isRefreshing) return;
     setIsRefreshing(true);
+
     setTimeout(() => {
-      const elapsed = Math.max(0, Date.now() - reviewStartMs);
-      const remaining = Math.min(
-        REVIEW_WINDOW_SECONDS,
-        Math.max(0, Math.ceil((REVIEW_WINDOW_MS - elapsed) / 1000)),
-      );
-      const livePercent =
-        remaining <= 0
-          ? 100
-          : Math.min(
-              99,
-              Math.floor(
-                ((REVIEW_WINDOW_SECONDS - remaining) / REVIEW_WINDOW_SECONDS) *
-                  100,
-              ),
-            );
-      setRemainingSeconds(remaining);
-      const checkedTime = formatClockTime(new Date());
-      setLastCheckedAt(checkedTime);
-      setIsRefreshing(false);
-      setSupportNotice(
-        `Status synced at ${checkedTime} — ${applicationId} is at ${livePercent}% (${formatCountdown(remaining)} remaining in 48-hour review).`,
-      );
-    }, 450);
+      window.location.reload();
+    }, 600);
   };
 
   const handleExpedite = () => {
@@ -385,9 +348,8 @@ console.log(application.sellerType)
                 Thank you for choosing NexusMarket!
               </p>
               <h2 className="font-headline-lg text-2xl sm:text-3xl font-extrabold text-on-surface tracking-tight leading-tight max-w-2xl text-balance">
-                {isExpired
-                  ? "This application was not accepted within 48 hours and was automatically rejected"
-                  : "We’re verifying your merchant application and business documents"}
+                "We’re verifying your merchant application and business
+                documents"
               </h2>
             </div>
 

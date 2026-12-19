@@ -185,7 +185,7 @@ export const MerchantRejected = ({
     }, 60);
   };
 
-  console.log(getFileNameFromUrl(application.documents?.nidBackUrl))
+  console.log(getFileNameFromUrl(application.documents?.nidBackUrl));
 
   const handleOpenReapply = () => {
     setOwnerName(application.ownerName);
@@ -333,7 +333,7 @@ export const MerchantRejected = ({
     };
   };
 
-  const handleResubmitSubmit = async (e) => {
+  const handleReSubmit = async (e) => {
     e.preventDefault();
     setSubmitError("");
 
@@ -562,7 +562,7 @@ export const MerchantRejected = ({
               <p className="text-sm sm:text-base font-semibold text-primary">
                 We appreciate your interest in becoming a NexusMarket merchant.
               </p>
-              <h2 className="font-headline-lg text-2xl sm:text-3xl font-extrabold text-on-surface tracking-tight leading-tight max-w-2xl text-balance">
+              <h2 className="font-headline-lg text-2xl sm:text-3xl font-extrabold text-error tracking-tight leading-tight max-w-2xl text-balance">
                 Application Not Approved — Update Required
               </h2>
             </div>
@@ -755,11 +755,7 @@ export const MerchantRejected = ({
           <>
             {/* Expanded 8-Col Resubmit Form with Full NID + Live Profile Photo + Business Docs */}
             <section className="lg:col-span-8 bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 sm:p-7 text-xs">
-              <form
-                noValidate
-                onSubmit={handleResubmitSubmit}
-                className="space-y-6"
-              >
+              <form noValidate onSubmit={handleReSubmit} className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-outline-variant/40">
                   <div>
                     <p className="text-[11px] font-mono uppercase tracking-wider text-primary font-semibold">
