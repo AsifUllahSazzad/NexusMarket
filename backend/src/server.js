@@ -18,7 +18,7 @@ import authRoute from "./routes/auth.routes.js";
 import merchantRoute from "./routes/merchant.routes.js";
 
 // Admin Router
-import adminRoute from "./routes/admin.routes.js"
+import adminRoute from "./routes/admin.routes.js";
 
 const app = express();
 const port = process.env.PORT || 3000;

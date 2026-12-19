@@ -153,7 +153,7 @@ export const approveApplicationController = async (req, res, next) => {
       data: application,
     });
   } catch (error) {
-    // console.log("hi")
+    console.log(error)
     next(error);
   }
 };

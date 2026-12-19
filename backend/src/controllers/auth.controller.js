@@ -3,12 +3,15 @@ import jwt from "jsonwebtoken";
 import pool from "../config/db.js";
 
 // Login customer & merchant account
-export async function login(req, res) {
+export async function loginAccount(req, res) {
+  console.log(req.body);
+
   try {
-    const email = req.body.email?.toLowerCase().trim();
+    const email = req.body.email?.trim().toLowerCase();
     const password = req.body.password;
     const accountType = req.body.accountType;
 
+    // Validate Request
     if (!email || !password) {
       return res.status(400).json({
         message: "Email and Password are required.",
@@ -24,8 +27,9 @@ export async function login(req, res) {
     // Find user by email
     const result = await pool.query(
       `SELECT id, full_name, email, password_hash, role
-       FROM users
-       WHERE email = $1`,
+           FROM users
+           WHERE email = $1
+           LIMIT 1`,
       [email],
     );
 
@@ -45,13 +49,15 @@ export async function login(req, res) {
     // Determine actual account type
     let actualRole = user.role;
     let applicationStatus = null;
+    let hasStore = false;
 
     if (user.role !== "admin") {
       const merchantResult = await pool.query(
         `SELECT status
-     FROM merchant_applications
-     WHERE user_id = $1
-     LIMIT 1`,
+            FROM merchant_applications
+            WHERE user_id = $1
+            ORDER BY submitted_at DESC
+            LIMIT 1`,
         [user.id],
       );
 
@@ -64,29 +70,53 @@ export async function login(req, res) {
     }
 
     // Verify selected account type
-  if (actualRole !== accountType) {
+    if (actualRole !== accountType) {
       return res.status(403).json({
         message: `This account cannot log in as ${accountType}.`,
       });
     }
 
-    // Generate JWT
-    const token = jwt.sign({ role: actualRole }, process.env.JWT_SECRET, {
-      subject: String(user.id),
-      expiresIn: "3h",
-    });
+    // Check merchant store
+    if (actualRole === "merchant" && applicationStatus === "approved") {
+      const storeResult = await pool.query(
+        `SELECT id
+             FROM merchant_stores
+             WHERE merchant_id = $1
+             LIMIT 1`,
+        [user.id],
+      );
 
+      hasStore = storeResult.rows.length > 0;
+    }
+
+    // Generate JWT
+    const token = jwt.sign(
+      {
+        role: actualRole,
+      },
+      process.env.JWT_SECRET,
+      {
+        subject: String(user.id),
+        expiresIn: "10h",
+      },
+    );
+
+    // Return response
     return res.status(200).json({
       success: true,
       message: "Login successful",
+
       token,
+
       user: {
-        id: user.id,
-        name: user.full_name,
+        id: String(user.id),
+        full_name: user.full_name,
         email: user.email,
         role: actualRole,
-        applicationStatus: applicationStatus,
       },
+
+      merchantApplicationStatus: applicationStatus,
+      hasStore,
     });
   } catch (error) {
     console.error("Login error:", error);

@@ -193,16 +193,81 @@ ON merchant_application_resubmissions(submitted_at);
 
 -- -- ------------------------------------------
 
+-- Merchant Store Profile
+CREATE TABLE merchant_stores (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
+    -- Merchant Relationship
+    merchant_id BIGINT NOT NULL UNIQUE,
+
+    -- Store Information
+    store_name VARCHAR(150) NOT NULL,
+
+    store_handle VARCHAR(100) NOT NULL UNIQUE,
+
+    tagline VARCHAR(255),
+
+    description TEXT,
+
+    -- Store Branding
+    logo_url TEXT,
+
+    banner_url TEXT,
+
+    -- Store Contact Information
+    contact_email VARCHAR(255),
+
+    contact_phone VARCHAR(20),
+
+    support_hours VARCHAR(150),
+
+    -- Store Address
+    address TEXT,
+
+    city VARCHAR(100),
+
+    postal_code VARCHAR(20),
+
+    -- Store Status
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+
+    -- Timestamps
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    -- Foreign Key
+    CONSTRAINT fk_merchant_store_user
+        FOREIGN KEY (merchant_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+
+    -- Store Handle Validation
+    CONSTRAINT chk_store_handle
+        CHECK (
+            store_handle ~ '^[a-z0-9]+(-[a-z0-9]+)*$'
+        )
+);
+
+CREATE INDEX idx_merchant_stores_merchant_id
+ON merchant_stores(merchant_id);
+
+CREATE INDEX idx_merchant_stores_city
+ON merchant_stores(city);
+
+-- --------------------------------------------------
 
 
 --   -----------------------Check------------------------
 SELECT * FROM users;
 SELECT * FROM merchant_applications;
 select * from merchant_application_resubmissions;
+SELECT * FROM merchant_stores;
 SELECT * FROM buyer_profiles;
 SELECT * FROM products;
-SELECT * FROM merchant_stores;
+
+
+DELETE FROM users WHERE email = 'asif@gmail.com';
 
 
 -- Delete all data from the tables
