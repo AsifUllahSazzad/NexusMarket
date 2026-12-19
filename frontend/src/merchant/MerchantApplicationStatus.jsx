@@ -3,6 +3,7 @@ import { MerchantPending } from "../pages/merchant/MerchantPending";
 import { MerchantRejected } from "../pages/merchant/MerchantRejected";
 import { useNavigate } from "react-router";
 import axios from "axios";
+import { MerchantNoStoreView } from "../pages/merchant/MerchantNoStoreView";
 
 const MerchantApplicationStatus = () => {
   const [application, setApplication] = useState(null);
@@ -93,7 +94,9 @@ const MerchantApplicationStatus = () => {
         throw new Error("Updated application data was not returned.");
       }
 
-      setApplication(updatedApplication);
+      setTimeout(() => {
+        window.location.reload();
+      }, 1000);
 
       return updatedApplication;
     } catch (error) {
@@ -131,22 +134,31 @@ const MerchantApplicationStatus = () => {
     );
   }
 
-  // 3. Application not found
+  // Application not found
   if (!application) {
     return <p>Merchant application information not found.</p>;
   }
 
-  // 4. Pending application
+  // Pending application
   if (application?.status === "pending") {
     return <MerchantPending application={application} />;
   }
 
-  // 5. Rejected application
+  // Rejected application
   if (application?.status === "rejected") {
     return (
       <MerchantRejected application={application} onResubmit={handleResubmit} />
     );
   }
+
+  // // Merchant Approved
+  // if (application?.status === "approved"){
+  //   return (
+  //     <MerchantNoStoreView />
+  //   )
+  // }
+
+  // console.log(application?.status)
 
   return <p>Unknown application status.</p>;
 };

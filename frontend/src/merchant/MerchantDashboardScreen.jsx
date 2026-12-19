@@ -9,7 +9,7 @@ import { MerchantStoreProfileView } from "../components/screen/merchant/Merchant
 import { MerchantReviewsView } from "../components/screen/merchant/MerchantReviewsView";
 import { MerchantSettingsView } from "../components/screen/merchant/MerchantSettingsView";
 import { useLoaderData } from "react-router";
-import { storeProfileTemplateData } from "../components/tample-data/TampleData";
+import { storeProfileTemplateData } from "../merchant/Tample Data/tampleData";
 
 const MerchantDashboardScreen = ({
   onNavigate = () => {},

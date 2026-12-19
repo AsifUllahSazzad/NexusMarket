@@ -1,151 +1,277 @@
 import axios from "axios";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-const Login = () => {
-  const [accountType, setAccountType] = useState("buyer");
-  const [email, setEmail] = useState("asif@gmail.com");
+
+export const Login = ({
+  merchantApplicationStatus = "approved",
+  onMerchantStatusChange = () => {},
+  onLoginSuccess = () => {},
+  initialRole = "buyer",
+  roleNonce = 0,
+}) => {
+  const [loginRole, setLoginRole] = useState(
+    initialRole === "merchant" ? "merchant" : "buyer",
+  );
+  const [email, setEmail] = useState(
+    initialRole === "merchant" ? "asif@gmail.com" : "buyer@example.com",
+  );
   const [password, setPassword] = useState("Sazzad123");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [signedInSuccess, setSignedInSuccess] = useState(false);
+  const [signedInStatusLabel, setSignedInStatusLabel] = useState("");
   const [notice, setNotice] = useState("");
+  const [formError, setFormError] = useState("");
+
+  useEffect(() => {
+    const nextRole = initialRole === "merchant" ? "merchant" : "buyer";
+    setLoginRole(nextRole);
+    setEmail(nextRole === "merchant" ? "asif@gmail.com" : "buyer@example.com");
+    setPassword("NexusSecure@2025");
+    setShowPassword(false);
+    setNotice("");
+    setFormError("");
+    setSignedInSuccess(false);
+  }, [initialRole, roleNonce]);
+
+  const isMerchant = loginRole === "merchant";
+
+  const handleRoleChange = (role) => {
+    setLoginRole(role);
+    setNotice("");
+    setFormError("");
+    setShowPassword(false);
+    setPassword("Sazzad123");
+    if (role === "merchant") {
+      setEmail("asif@gmail.com");
+    } else {
+      setEmail("buyer@example.com");
+    }
+  };
 
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    setIsSubmitting(true);
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail || !password) {
+      setFormError("Email and password are required.");
+      return;
+    }
+
+    setFormError("");
     setNotice("");
+    setIsSubmitting(true);
 
     try {
-      const response = await axios.post("/api/auth/login", {
-        email,
-        password,
-        accountType,
-        rememberMe,
-      });
+      const response = await axios.post(
+        "http://localhost:3000/api/auth/login",
+        {
+          email: trimmedEmail,
+          password,
+          accountType: loginRole,
+        },
+      );
+      const { token, user, merchantApplicationStatus, hasStore } =
+        response.data;
 
-      const data = response.data;
+      console.log("--->",response.data);
 
-      console.log(data);
+      if (!token || !user) {
+        throw new Error("Invalid authentication response.");
+      }
 
-      // Store JWT token
-      const storage = rememberMe ? localStorage : sessionStorage;
-      storage.setItem("token", data.token);
+      // Verify selected account type against backend role
+      if (user.role !== loginRole) {
+        throw new Error(
+          `This account is registered as ${user.role}, not ${loginRole}.`,
+        );
+      }
 
+      // Save authentication information
+      localStorage.setItem("token", token);
+      localStorage.setItem("user", JSON.stringify(user));
+
+      onLoginSuccess(user.role, user.email);
+
+      setSignedInStatusLabel("Login successful!");
       setSignedInSuccess(true);
 
-      // Navigate according to verified backend role
+      // Redirect based on authenticated account
       setTimeout(() => {
-        if (data.user.role === "merchant") {
-          if (
-            data.user.applicationStatus === "pending" ||
-            data.user.applicationStatus === "rejected"
-          ) {
+        if (user.role === "buyer") {
+          navigate("buyer");
+        } else if (user.role === "merchant") {
+          if (merchantApplicationStatus === "pending") {
+            onMerchantStatusChange("pending");
             navigate("/merchant/application-status");
+          } else if (merchantApplicationStatus === "rejected") {
+            onMerchantStatusChange("rejected");
+            navigate("/merchant/application-status");
+          } else if (merchantApplicationStatus === "approved") {
+            navigate(hasStore ? "/merchant/dashboard" : "/merchant/no-store");
           } else {
-            navigate("/merchant/dashboard");
-            // navigate("/merchant/application-status");
+            throw new Error("Merchant application status unavailable.");
           }
         } else {
-          navigate("/");
+          throw new Error("Unsupported account role.");
         }
-      }, 800);
+      }, 500);
     } catch (error) {
       const message =
-        error.response?.data?.message || "Unable to connect to the server";
+        error.response?.data?.message ||
+        error.message ||
+        "Login failed. Please try again.";
 
-      setNotice(message);
+      setFormError(message);
+      setSignedInSuccess(false);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="w-full flex-1 flex items-center justify-center py-12 px-gutter">
-      <div className="w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded-3xl p-8 shadow-lg relative overflow-hidden">
-        {/* Subtle Background Glow */}
-        <div className="absolute -top-12 -right-12 w-48 h-48 bg-primary/10 rounded-full blur-2xl pointer-events-none" />
+    <div className="w-full flex-1 flex items-center justify-center py-6 sm:py-12 px-gutter">
+      <div className="w-full max-w-lg bg-surface-container-lowest border border-outline-variant/60 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-xl relative overflow-hidden transition-colors">
+        {/* Subtle Ambient Glow */}
+        <div
+          className={`absolute -top-12 -right-12 w-48 h-48 rounded-full blur-2xl pointer-events-none transition-colors duration-500 ${
+            isMerchant ? "bg-secondary/12" : "bg-primary/10"
+          }`}
+        />
 
         {/* Brand Header */}
-        <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-primary text-on-primary flex items-center justify-center mx-auto mb-3 shadow-md">
-            <span className="material-symbols-outlined text-2xl">
-              lock_open
+        <div className="text-center mb-6 relative z-10">
+          <div
+            className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-md transition-colors duration-300 ${
+              isMerchant
+                ? "bg-secondary text-on-secondary"
+                : "bg-primary text-on-primary"
+            }`}
+          >
+            <span className="material-symbols-outlined text-2xl select-none">
+              {isMerchant ? "storefront" : "shopping_bag"}
             </span>
           </div>
-          <h1 className="text-2xl font-extrabold text-on-surface tracking-tight">
-            Welcome Back
+          <h1 className="text-2xl font-extrabold text-on-surface tracking-tight text-balance">
+            {isMerchant ? "Merchant Sign In" : "Buyer Sign In"}
           </h1>
-          <p className="text-xs text-outline mt-1 max-w-xs mx-auto">
-            Access your verified escrow orders, merchant dashboard, and curated
-            marketplace wishlist.
+          <p className="text-xs text-outline mt-1 max-w-sm mx-auto leading-relaxed">
+            {isMerchant
+              ? "Access your seller hub, storefront inventory, order fulfillment, and payout settlements."
+              : "Track your orders, manage saved delivery addresses, payment tokens, and wishlist."}
           </p>
         </div>
 
-        {/* Role Toggle Switch */}
-        <div className="grid grid-cols-2 p-1 bg-surface-container-low rounded-xl border border-outline-variant/50 mb-6 text-xs font-semibold">
+        {/* Dedicated Role Switcher: Buyer Sign In vs Merchant Sign In */}
+        <div
+          role="tablist"
+          aria-label="Choose sign in account type"
+          className="grid grid-cols-2 gap-1.5 p-1 bg-surface-container-low rounded-xl border border-outline-variant/50 mb-6 text-xs font-semibold relative z-10"
+        >
           <button
             type="button"
-            onClick={() => setAccountType("buyer")}
-            className={`py-2 rounded-lg transition-all cursor-pointer ${accountType === "buyer" ? "bg-surface-container-lowest text-primary shadow-xs" : "text-outline hover:text-on-surface"}`}
+            role="tab"
+            aria-selected={!isMerchant}
+            onClick={() => handleRoleChange("buyer")}
+            className={`min-h-[42px] sm:min-h-[38px] py-2 px-2.5 sm:px-3 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer min-w-0 ${
+              !isMerchant
+                ? "bg-surface-container-lowest text-primary font-bold shadow-xs"
+                : "text-on-surface-variant hover:text-on-surface"
+            }`}
           >
-            Buyer / Consumer
+            <span className="material-symbols-outlined text-base shrink-0">
+              shopping_bag
+            </span>
+            <span className="truncate">Buyer Login</span>
           </button>
+
           <button
             type="button"
-            onClick={() => setAccountType("merchant")}
-            className={`py-2 rounded-lg transition-all cursor-pointer ${accountType === "merchant" ? "bg-surface-container-lowest text-primary shadow-xs" : "text-outline hover:text-on-surface"}`}
+            role="tab"
+            aria-selected={isMerchant}
+            onClick={() => handleRoleChange("merchant")}
+            className={`min-h-[42px] sm:min-h-[38px] py-2 px-2.5 sm:px-3 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer min-w-0 ${
+              isMerchant
+                ? "bg-surface-container-lowest text-secondary font-bold shadow-xs"
+                : "text-on-surface-variant hover:text-on-surface"
+            }`}
           >
-            Store Merchant & Maker
+            <span className="material-symbols-outlined text-base shrink-0">
+              storefront
+            </span>
+            <span className="truncate">Merchant Login</span>
           </button>
         </div>
 
         {signedInSuccess ? (
-          <div className="text-center py-6 space-y-2">
+          <div className="text-center py-6 space-y-2 relative z-10">
             <div className="w-12 h-12 rounded-full bg-secondary/15 text-secondary flex items-center justify-center mx-auto">
               <span className="material-symbols-outlined text-2xl">check</span>
             </div>
-            <h3 className="font-bold text-sm text-on-surface">
-              Signed In Successfully
-            </h3>
-            <p className="text-xs text-outline">
-              Redirecting to your account dashboard...
-            </p>
+            <h2 className="font-bold text-sm text-on-surface">
+              {isMerchant ? "Merchant Signed In" : "Buyer Signed In"}
+            </h2>
+            <p className="text-xs text-outline">{signedInStatusLabel}</p>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+          <form
+            noValidate
+            onSubmit={handleSubmit}
+            className="space-y-4 text-xs relative z-10"
+          >
+            {/* Email / Phone Field */}
             <div>
-              <label className="block font-medium text-on-surface mb-1">
-                {accountType === "buyer"
-                  ? "Email or Mobile Phone"
-                  : "Merchant Business Email"}
+              <label
+                htmlFor="signInEmailInput"
+                className="block font-medium text-on-surface mb-1.5"
+              >
+                {isMerchant
+                  ? "Merchant Email or Store Contact"
+                  : "Buyer Email or Mobile Number"}
               </label>
-              <div className="relative">
+              <div className="relative flex items-center">
+                <span className="material-symbols-outlined absolute left-3 text-outline text-base pointer-events-none select-none">
+                  {isMerchant ? "storefront" : "alternate_email"}
+                </span>
                 <input
+                  id="signInEmailInput"
                   type="text"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. tanvir@nexus.market"
-                  className="w-full h-10 pl-9 pr-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (formError) setFormError("");
+                  }}
+                  placeholder={
+                    isMerchant
+                      ? "e.g. merchant@nexus.market"
+                      : "e.g. buyer@example.com or +880 1712..."
+                  }
+                  className="w-full h-11 sm:h-10 pl-9 pr-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary"
                 />
-                <span className="material-symbols-outlined absolute left-3 top-2.5 text-outline text-base">
-                  alternate_email
-                </span>
               </div>
             </div>
 
+            {/* Password Field with Show/Hide Toggle */}
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="font-medium text-on-surface">Password</label>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label
+                  htmlFor="signInPasswordInput"
+                  className="font-medium text-on-surface"
+                >
+                  Password
+                </label>
                 <button
                   type="button"
                   onClick={() =>
                     setNotice(
-                      "Password reset link has been dispatched to your email address.",
+                      isMerchant
+                        ? "Password reset instructions have been sent to your registered merchant email."
+                        : "Password reset link has been dispatched to your buyer email address.",
                     )
                   }
                   className="text-xs text-primary hover:underline font-semibold cursor-pointer"
@@ -153,6 +279,7 @@ const Login = () => {
                   Forgot Password?
                 </button>
               </div>
+
               <div className="relative flex items-center">
                 <span className="material-symbols-outlined absolute left-3 text-outline text-base pointer-events-none select-none">
                   lock
@@ -162,9 +289,12 @@ const Login = () => {
                   type={showPassword ? "text" : "password"}
                   required
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your secure password"
-                  className="w-full h-10 pl-9 pr-11 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary font-mono text-xs"
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (formError) setFormError("");
+                  }}
+                  placeholder="Enter your password"
+                  className="w-full h-11 sm:h-10 pl-9 pr-11 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary font-mono text-xs"
                 />
                 <button
                   id="togglePasswordBtn"
@@ -172,7 +302,7 @@ const Login = () => {
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   title={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2 w-7 h-7 flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-high/60 rounded-lg transition-colors cursor-pointer"
+                  className="absolute right-1 w-9 h-9 flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-high/60 rounded-lg transition-colors cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-lg select-none">
                     {showPassword ? "visibility_off" : "visibility"}
@@ -181,28 +311,41 @@ const Login = () => {
               </div>
             </div>
 
+            {formError && (
+              <div
+                role="alert"
+                className="p-2.5 rounded-xl bg-error/10 border border-error/30 text-error flex items-center gap-2 text-xs font-medium"
+              >
+                <span className="material-symbols-outlined text-base shrink-0">
+                  error
+                </span>
+                <span>{formError}</span>
+              </div>
+            )}
+
             {notice && (
               <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/20 text-on-surface flex items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-error text-base">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="material-symbols-outlined text-primary text-base shrink-0">
                     info
                   </span>
-                  <span className="text-error">{notice}</span>
+                  <span>{notice}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setNotice("")}
-                  className="text-outline hover:text-on-surface cursor-pointer text-sm"
+                  aria-label="Dismiss notice"
+                  className="text-outline hover:text-on-surface cursor-pointer text-sm shrink-0"
                 >
                   ✕
                 </button>
               </div>
             )}
 
-            <div className="flex items-center justify-between py-1">
-              <label className="flex items-center gap-2 cursor-pointer">
+            {/* Remember Me */}
+            <div className="flex flex-wrap items-center justify-between gap-2 py-1">
+              <label className="flex items-center gap-2 cursor-pointer min-h-[36px]">
                 <input
-                  required
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
@@ -214,10 +357,11 @@ const Login = () => {
               </label>
             </div>
 
+            {/* Submit Button */}
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3 bg-primary hover:bg-primary-container text-on-primary rounded-xl font-bold text-xs shadow-md transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+              className="w-full min-h-[46px] py-3 px-4 bg-primary hover:bg-primary-container text-on-primary rounded-xl font-bold text-xs shadow-md transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
             >
               {isSubmitting ? (
                 <>
@@ -229,10 +373,9 @@ const Login = () => {
               ) : (
                 <>
                   <span>
-                    Sign In to{" "}
-                    {accountType === "buyer"
-                      ? "Buyer Account"
-                      : "Merchant Portal"}
+                    {isMerchant
+                      ? "Sign In to Seller Hub"
+                      : "Sign In to Buyer Account"}
                   </span>
                   <span className="material-symbols-outlined text-sm">
                     arrow_forward
@@ -241,18 +384,23 @@ const Login = () => {
               )}
             </button>
 
-            {/* Social Authentication */}
+            {/* Seamless Auth Alternatives */}
             <div className="pt-4 border-t border-outline-variant/40 space-y-2.5">
               <span className="text-[11px] text-center block text-outline">
                 Or continue seamlessly with
               </span>
+
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() =>
-                    setNotice("Connecting to Google OAuth authentication...")
+                    setNotice(
+                      isMerchant
+                        ? "Connecting Google Workspace for Merchant verification..."
+                        : "Connecting to Google authentication...",
+                    )
                   }
-                  className="h-9 px-3 bg-surface-container-low hover:bg-surface-container-high border border-outline-variant/60 rounded-xl flex items-center justify-center gap-2 font-medium text-on-surface transition-colors cursor-pointer"
+                  className="min-h-[42px] sm:min-h-[38px] px-3 bg-surface-container-low hover:bg-surface-container-high border border-outline-variant/60 rounded-xl flex items-center justify-center gap-2 font-medium text-on-surface transition-colors cursor-pointer"
                 >
                   <span className="font-bold text-red-500">G</span>
                   <span>Google</span>
@@ -260,28 +408,62 @@ const Login = () => {
                 <button
                   type="button"
                   onClick={() =>
-                    setNotice("Authenticating with bKash One-Tap Token...")
+                    setNotice(
+                      isMerchant
+                        ? "Dispatching OTP to your registered merchant phone..."
+                        : "Authenticating with bKash One-Tap Token...",
+                    )
                   }
-                  className="h-9 px-3 bg-surface-container-low hover:bg-surface-container-high border border-outline-variant/60 rounded-xl flex items-center justify-center gap-2 font-medium text-pink-600 transition-colors cursor-pointer"
+                  className={`min-h-[42px] sm:min-h-[38px] px-3 bg-surface-container-low hover:bg-surface-container-high border border-outline-variant/60 rounded-xl flex items-center justify-center gap-2 font-medium transition-colors cursor-pointer ${
+                    isMerchant
+                      ? "text-on-surface"
+                      : "text-pink-600 dark:text-pink-400"
+                  }`}
                 >
-                  <span className="font-bold">bK</span>
-                  <span>bKash ID</span>
+                  {isMerchant ? (
+                    <>
+                      <span className="material-symbols-outlined text-base text-secondary">
+                        sms
+                      </span>
+                      <span>Mobile OTP</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-bold">bK</span>
+                      <span>bKash ID</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>
           </form>
         )}
 
-        {/* Switch to Sign Up */}
-        <div className="mt-6 text-center pt-4 border-t border-outline-variant/30 text-xs text-outline">
-          New to NexusMarket?{" "}
-          <button
-            type="button"
-            onClick={() => navigate("/register")}
-            className="text-primary font-bold hover:underline cursor-pointer"
-          >
-            Create an Account / Sell with Us
-          </button>
+        {/* Role-Specific Registration Footer Link */}
+        <div className="mt-6 text-center pt-4 border-t border-outline-variant/30 text-xs text-outline relative z-10">
+          {isMerchant ? (
+            <div>
+              Want to sell on NexusMarket?{" "}
+              <button
+                type="button"
+                onClick={() => navigate("merchant-signup")}
+                className="text-primary font-bold hover:underline cursor-pointer"
+              >
+                Become a Seller
+              </button>
+            </div>
+          ) : (
+            <div>
+              New to NexusMarket?{" "}
+              <button
+                type="button"
+                onClick={() => navigate("buyer-signup")}
+                className="text-primary font-bold hover:underline cursor-pointer"
+              >
+                Create Buyer Account
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
