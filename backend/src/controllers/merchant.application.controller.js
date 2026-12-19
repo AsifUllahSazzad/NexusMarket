@@ -7,6 +7,7 @@ import {
   createMerchantUser,
   findMerchantApplicationByUserId,
   findRejectedMerchantApplicationModel,
+  hasMerchantStore,
   updateMerchantAccountModel,
   updateMerchantApplicationModel,
 } from "../models/merchantApplicationModel.js";
@@ -480,117 +481,117 @@ export const resubmitMerchantApplicationController = async (req, res, next) => {
   }
 };
 
-// // Create Merchant Store
-// export const postMerchantStore = async (req, res) => {
-//   try {
-//     // Get authenticated merchant ID
-//     const merchantId = req.user?.id;
+// Create Merchant Store
+export const postMerchantStore = async (req, res) => {
+  try {
+    // Get authenticated merchant ID
+    const merchantId = req.user?.id;
 
-//     if (!merchantId) {
-//       return res.status(401).json({
-//         success: false,
-//         message: "Authentication required.",
-//       });
-//     }
+    if (!merchantId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+    }
 
-//     // Normalize request data
-//     const storeProfileData = {
-//       storeBanner: req.body.storeBanner?.trim() || "",
-//       storeLogo: req.body.storeLogo?.trim() || "",
-//       storeName: req.body.storeName?.trim() || "",
-//       handle: req.body.handle?.trim() || req.body.handle?.toLowerCase() || "",
-//       tagline: req.body.tagline?.trim() || "",
-//       description: req.body.description?.trim() || "",
-//       email: req.body.email?.trim().toLowerCase() || "",
-//       phone: req.body.phone?.trim() || "",
-//       supportHours:
-//         req.body.supportHours?.trim() || "Sat – Thu, 9:00 AM – 8:00 PM BST",
-//       address: req.body.address?.trim() || "",
-//       city: req.body.city?.trim() || "",
-//       postalCode: req.body.postalCode?.trim() || "",
-//     };
+    // Normalize request data
+    const storeProfileData = {
+      storeBanner: req.body.storeBanner?.trim() || "",
+      storeLogo: req.body.storeLogo?.trim() || "",
+      storeName: req.body.storeName?.trim() || "",
+      handle: req.body.handle?.trim() || req.body.handle?.toLowerCase() || "",
+      tagline: req.body.tagline?.trim() || "",
+      description: req.body.description?.trim() || "",
+      email: req.body.email?.trim().toLowerCase() || "",
+      phone: req.body.phone?.trim() || "",
+      supportHours:
+        req.body.supportHours?.trim() || "Sat – Thu, 9:00 AM – 8:00 PM BST",
+      address: req.body.address?.trim() || "",
+      city: req.body.city?.trim() || "",
+      postalCode: req.body.postalCode?.trim() || "",
+    };
 
-//     //  Check whether merchant already has a store
-//     const existingStore = await findMerchantStore(merchantId);
+    //  Check whether merchant already has a store
+    const existingStore = await findMerchantStore(merchantId);
 
-//     if (existingStore) {
-//       return res.status(409).json({
-//         success: false,
-//         message: "You have already created a store.",
-//       });
-//     }
+    if (existingStore) {
+      return res.status(409).json({
+        success: false,
+        message: "You have already created a store.",
+      });
+    }
 
-//     // Create merchant store
-//     const newStore = await createMerchantStore(merchantId, storeProfileData);
+    // Create merchant store
+    const newStore = await createMerchantStore(merchantId, storeProfileData);
 
-//     // Send response
-//     return res.status(201).json({
-//       success: true,
-//       message: "Your store has been created successfully.",
-//       storeProfile: newStore,
-//     });
-//   } catch (error) {
-//     console.error("Create merchant store error:", error);
+    // Send response
+    return res.status(201).json({
+      success: true,
+      message: "Your store has been created successfully.",
+      storeProfile: newStore,
+    });
+  } catch (error) {
+    console.error("Create merchant store error:", error);
 
-//     // Handle duplicate database constraints
-//     if (error.code === "23505") {
-//       if (error.constraint?.includes("store_handle")) {
-//         return res.status(409).json({
-//           success: false,
-//           message: "This store handle is already taken.",
-//           errors: {
-//             handle: "Please choose another store handle.",
-//           },
-//         });
-//       }
+    // Handle duplicate database constraints
+    if (error.code === "23505") {
+      if (error.constraint?.includes("store_handle")) {
+        return res.status(409).json({
+          success: false,
+          message: "This store handle is already taken.",
+          errors: {
+            handle: "Please choose another store handle.",
+          },
+        });
+      }
 
-//       if (error.constraint?.includes("merchant_id")) {
-//         return res.status(409).json({
-//           success: false,
-//           message: "You already have a store.",
-//         });
-//       }
-//     }
+      if (error.constraint?.includes("merchant_id")) {
+        return res.status(409).json({
+          success: false,
+          message: "You already have a store.",
+        });
+      }
+    }
 
-//     return res.status(500).json({
-//       success: false,
-//       message: "Something went wrong while creating your store.",
-//     });
-//   }
-// };
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong while creating your store.",
+    });
+  }
+};
 
-// // Get Single Merchant Store
-// export const getMerchantStore = async (req, res) => {
-//   try {
-//     const merchantId = req.user?.id;
+// Get Single Merchant Store
+export const getMerchantStore = async (req, res) => {
+  try {
+    const merchantId = req.user?.id;
 
-//     // Ensure authenticated merchant ID exists
-//     if (!merchantId) {
-//       return res.status(401).json({
-//         success: false,
-//         message: "Authentication required.",
-//       });
-//     }
+    // Ensure authenticated merchant ID exists
+    if (!merchantId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+    }
 
-//     const hasStore = await hasMerchantStore(merchantId);
+    const hasStore = await hasMerchantStore(merchantId);
 
-//     return res.status(200).json({
-//       success: true,
-//       hasStore,
-//       message: hasStore
-//         ? "Merchant store already exists."
-//         : "Merchant store does not exist.",
-//     });
-//   } catch (error) {
-//     console.error("Get merchant store error:", error);
+    return res.status(200).json({
+      success: true,
+      hasStore,
+      message: hasStore
+        ? "Merchant store already exists."
+        : "Merchant store does not exist.",
+    });
+  } catch (error) {
+    console.error("Get merchant store error:", error);
 
-//     return res.status(500).json({
-//       success: false,
-//       message:
-//         "An unexpected error occurred while checking the merchant store.",
-//     });
-//   }
-// };
+    return res.status(500).json({
+      success: false,
+      message:
+        "An unexpected error occurred while checking the merchant store.",
+    });
+  }
+};
 
 // // Update user profile (name or phone)
 // export const updateUserProfile = async (req, res) => {

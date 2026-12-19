@@ -375,18 +375,18 @@ export const createMerchantApplicationResubmissionModel = async (
 //   return result.rows[0] || null;
 // };
 
-// // Get Merchant Store
-// export const hasMerchantStore = async (merchantId) => {
-//   const query = `
-//     SELECT *
-//     FROM merchant_stores
-//     WHERE merchant_id = $1;
-//   `;
+// Get Merchant Store (Merchant)
+export const hasMerchantStore = async (merchantId) => {
+  const query = `
+    SELECT *
+    FROM merchant_stores
+    WHERE merchant_id = $1;
+  `;
 
-//   const result = await pool.query(query, [merchantId]);
+  const result = await pool.query(query, [merchantId]);
 
-//   return result.rows[0] || null;
-// };
+  return result.rows[0] || null;
+};
 
 // // Updated user model
 // export const updateProfileModel = async (userId, owner_name, phone) => {

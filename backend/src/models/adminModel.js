@@ -113,7 +113,7 @@ export async function approveMerchantApplication(applicationId, adminId) {
       rejection_reason = NULL
     WHERE id = $1
       AND status = 'pending'
-    RETURNING id, user_id, seller_account_type, primary_product_category, status, reviewed_by, reviewed_at;
+    RETURNING id, user_id, seller_type, status, reviewed_by, reviewed_at;
   `;
 
   const result = await pool.query(query, [applicationId, adminId]);
