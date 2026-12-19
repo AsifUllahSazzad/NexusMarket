@@ -5,6 +5,7 @@ import { validate } from "../middleware/validate.middleware.js";
 import { checkEmailAvailability } from "../controllers/merchant.application.controller.js";
 
 import { merchantRegistrationValidation } from "../validators/merchantApplicationValidator.js";
+import { loginAccount } from "../controllers/auth.controller.js";
 
 const router = express.Router();
 
@@ -19,7 +20,6 @@ const router = express.Router();
 // Check email address
 router.get("/check-email", checkEmailAvailability);
 
-
 // Merchant Registration
 router.post(
   "/register/merchant",
@@ -30,6 +30,6 @@ router.post(
 );
 
 // Login Anyone
-// router.post("/login", login);
+router.post("/login", loginAccount);
 
 export default router;

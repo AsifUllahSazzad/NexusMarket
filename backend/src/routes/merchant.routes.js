@@ -3,6 +3,7 @@ import { Router } from "express";
 import { authenticateToken } from "../middleware/authenticateToken.js";
 import {
   getMerchantProfile,
+  getMerchantStore,
   resubmitMerchantApplicationController,
 } from "../controllers/merchant.application.controller.js";
 import { merchantDocumentUpload } from "../middleware/merchantUpload.middleware.js";
@@ -26,11 +27,11 @@ router.patch(
   resubmitMerchantApplicationController,
 );
 
-// // Create Store Profile
+// Create Store Profile
 // router.put("/store/profile", storeValidation, validate, postMerchantStore);
 
-// // Get Single Merchant Store
-// router.get("/store/profile", getMerchantStore);
+// Get Single Merchant Store
+router.get("/store/profile", getMerchantStore);
 
 // // Update name and/or phone number
 // router.patch("/profile", updateProfileValidation, validate, updateUserProfile);
