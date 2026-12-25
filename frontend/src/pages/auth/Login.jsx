@@ -78,7 +78,7 @@ export const Login = ({
       const { token, user, merchantApplicationStatus, hasStore } =
         response.data;
 
-      console.log("--->",response.data);
+      console.log("--->", response.data);
 
       if (!token || !user) {
         throw new Error("Invalid authentication response.");
