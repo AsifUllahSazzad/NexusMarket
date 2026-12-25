@@ -68,7 +68,7 @@ const BD_CITIES = [
   "Cox's Bazar",
   "Bogura",
   "Jessore",
-  "Savar",
+  "Noakhali",
 ];
 
 const WHATS_NEXT_ITEMS = [
@@ -508,12 +508,14 @@ export const MerchantCreateStoreProfile = ({
   const validateStep2 = () => {
     const nextErrors = {};
 
+    // Logo
     if (!form.logoUrl.trim()) {
       nextErrors.logoUrl = "Store Logo is required.";
     } else if (logoLoadError) {
       nextErrors.logoUrl = "Could not load your uploaded Store Logo image.";
     }
 
+    // Banner
     if (!form.bannerUrl.trim()) {
       nextErrors.bannerUrl = "Store Banner is required.";
     } else if (bannerLoadError) {
@@ -528,12 +530,15 @@ export const MerchantCreateStoreProfile = ({
   const validateStep3 = () => {
     const nextErrors = {};
     const trimmedEmail = form.email.trim().toLowerCase();
-    const normalizedPhone = form.phone.replace(/[\s-]/g, "").trim();
+    const phoneDigits = form.phone
+      .replace(/[\s-]/g, "")
+      .replace(/^(\+?880|0)/, "");
     const trimmedHours = form.supportHours.trim();
     const trimmedAddress = form.address.trim();
     const trimmedCity = form.city.trim();
     const trimmedPostal = form.postalCode.trim();
 
+    // Email
     if (!trimmedEmail) {
       nextErrors.email = "Contact Email is required.";
     } else if (
@@ -543,13 +548,15 @@ export const MerchantCreateStoreProfile = ({
       nextErrors.email = "Enter a valid contact email address.";
     }
 
-    if (!normalizedPhone) {
+    // Phone number
+    if (!phoneDigits) {
       nextErrors.phone = "Contact Phone is required.";
-    } else if (!/^(\+8801[3-9]\d{8}|01[3-9]\d{8})$/.test(normalizedPhone)) {
+    } else if (!/^1[3-9]\d{8}$/.test(phoneDigits)) {
       nextErrors.phone =
         "Enter a valid Bangladesh phone number (e.g. +880 1711-904820).";
     }
 
+    // Support Hours
     if (!trimmedHours) {
       nextErrors.supportHours = "Support Hours are required.";
     } else if (trimmedHours.length < 4) {
@@ -559,6 +566,7 @@ export const MerchantCreateStoreProfile = ({
       nextErrors.supportHours = "Support Hours cannot exceed 100 characters.";
     }
 
+    // Business Address
     if (!trimmedAddress) {
       nextErrors.address = "Business Address is required.";
     } else if (trimmedAddress.length < 5) {
