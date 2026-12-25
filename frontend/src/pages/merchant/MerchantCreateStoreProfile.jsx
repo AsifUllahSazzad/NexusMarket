@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { MERCHANT_DASHBOARD_DATA } from "../../merchant/Tample Data/tampleData";
 import sampleStoreLogoImg from "../../assets/images/sampleLogo.png";
 import sampleStoreBannerImg from "../../assets/images/sampleBanner.jpeg";
+import { formatBdPhoneDisplay } from "../auth/RegistrationShared";
 
 const DRAFT_STORAGE_KEY = "nexusmarket_store_wizard_draft_v1";
 
@@ -594,8 +595,6 @@ export const MerchantCreateStoreProfile = ({
   };
 
   const handleNextStep = () => {
-    console.log("NextStep");
-
     if (currentStep === 1) {
       if (!validateStep1()) {
         setStepAlert(
@@ -638,8 +637,6 @@ export const MerchantCreateStoreProfile = ({
   };
 
   const handleJumpStep = (targetStep) => {
-    console.log("TargetStep:", targetStep);
-
     if (targetStep === currentStep) return;
     if (targetStep < currentStep) {
       setErrors({});
@@ -690,23 +687,20 @@ export const MerchantCreateStoreProfile = ({
     const normalizedHandle = normalizeHandleValue(form.handle);
     const normalizedPayload = {
       name: form.name.trim(),
-      storeName: form.name.trim(),
       handle: normalizedHandle,
       tagline: form.tagline.trim(),
       description: form.description.trim(),
       logoUrl: form.logoUrl.trim(),
-      storeLogo: form.logoUrl.trim(),
       bannerUrl: form.bannerUrl.trim(),
-      storeBanner: form.bannerUrl.trim(),
       email: form.email.trim().toLowerCase(),
-      phone: form.phone.replace(/[\s-]/g, "").trim(),
+      phone: formatBdPhoneDisplay(form.phone.replace(/[\s-]/g, "").trim()),
       supportHours: form.supportHours.trim(),
       address: form.address.trim(),
       city: form.city.trim(),
       postalCode: form.postalCode.trim(),
     };
 
-    console.log("-->", normalizedHandle);
+    console.log("-->", normalizedPayload);
 
     try {
       await onSaveStoreProfile(normalizedPayload);
