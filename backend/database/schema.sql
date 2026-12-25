@@ -274,9 +274,9 @@ DELETE FROM users WHERE email = 'asif@gmail.com';
 DELETE FROM users;
 DELETE FROM merchant_applications;
 DELETE FROM merchant_application_resubmissions;
+DELETE FROM merchant_stores;
 DELETE FROM buyer_profiles;
 DELETE FROM products;
-DELETE FROM merchant_stores;
 
 -- Drop the tables
 DROP TABLE users CASCADE;
