@@ -459,14 +459,20 @@ export const MerchantCreateStoreProfile = ({
     const trimmedTagline = form.tagline.trim();
     const trimmedDescription = form.description.trim();
 
+    // Store name
+    const storeNameRegex = /^[A-Za-z0-9 _-]+$/;
     if (!trimmedName) {
       nextErrors.name = "Store Name is required.";
+    } else if (!storeNameRegex.test(trimmedName)) {
+      nextErrors.name =
+        "Store Name can only contain letters, numbers, spaces, hyphens (-) and underscores (_).";
     } else if (trimmedName.length < 4) {
       nextErrors.name = "Store Name must be at least 4 characters.";
     } else if (trimmedName.length > 60) {
       nextErrors.name = "Store Name cannot exceed 60 characters.";
     }
 
+    // Handle name
     if (!normalizedHandle) {
       nextErrors.handle = "Store Handle is required.";
     } else if (!/^@[a-zA-Z0-9-_]{3,30}$/.test(normalizedHandle)) {
@@ -474,6 +480,7 @@ export const MerchantCreateStoreProfile = ({
         "Handle must start with @ and contain 3–30 letters, numbers, hyphens, or underscores.";
     }
 
+    // Tagline
     if (!trimmedTagline) {
       nextErrors.tagline = "Store Tagline is required.";
     } else if (trimmedTagline.length < 5) {
@@ -482,6 +489,7 @@ export const MerchantCreateStoreProfile = ({
       nextErrors.tagline = "Store Tagline cannot exceed 200 characters.";
     }
 
+    // Description
     if (!trimmedDescription) {
       nextErrors.description = "Store Description is required.";
     } else if (trimmedDescription.length < 20) {
@@ -578,6 +586,8 @@ export const MerchantCreateStoreProfile = ({
   };
 
   const handleNextStep = () => {
+    console.log("NextStep");
+
     if (currentStep === 1) {
       if (!validateStep1()) {
         setStepAlert(
@@ -620,6 +630,8 @@ export const MerchantCreateStoreProfile = ({
   };
 
   const handleJumpStep = (targetStep) => {
+    console.log("TargetStep:", targetStep);
+
     if (targetStep === currentStep) return;
     if (targetStep < currentStep) {
       setErrors({});
@@ -685,6 +697,8 @@ export const MerchantCreateStoreProfile = ({
       city: form.city.trim(),
       postalCode: form.postalCode.trim(),
     };
+
+    console.log("-->", normalizedHandle);
 
     try {
       await onSaveStoreProfile(normalizedPayload);
