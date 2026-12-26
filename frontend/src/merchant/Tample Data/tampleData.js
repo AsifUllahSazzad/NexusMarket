@@ -534,7 +534,7 @@ export const AEROPRO_DETAIL_PRODUCT = {
   sku: "AT-NC900-BLK",
   vendor: {
     id: "sonichub",
-    name: "SonicHub Official",
+    name: "Gadget BD",
     isVerified: true,
     isOfficial: true,
     rating: 4.9,
@@ -1023,8 +1023,8 @@ export const REVIEWS_MOCK = [
 export const MERCHANT_DASHBOARD_DATA = {
   store: {
     id: "sonichub",
-    name: "SonicHub Official",
-    handle: "@sonichub_bd",
+    name: "Gadget BD",
+    handle: "@gadget_bd",
     tier: "Verified Flagship Store",
     nextPayoutDate: "Nov 18, 2026",
     fulfillmentRate: "99.4%",
@@ -1429,17 +1429,19 @@ export const MERCHANT_DASHBOARD_DATA = {
     ],
   },
   storeProfile: {
-    name: "SonicHub Official",
-    handle: "@sonichub_bd",
-    tagline: "Direct-from-maker spatial acoustics & precision desk hardware.",
+    name: "Gadget BD",
+    handle: "@gadget_bd",
+    tagline:
+      "Quality Gadgets at Fair Prices, Chosen to Fit Your Life and Your Budget.",
     description:
-      "Official flagship studio store for AeroTech acoustic gear, custom CNC keyboard accessories, and lossless DACs. Every unit ships sealed with a 12-month official replacement warranty.",
-    email: "support@sonichub.nexus.market",
+      "Gadget BD is your store for mobile phones and electronic accessories, including keyboards, mice, headphones, earbuds and more. Whether you're working, studying, gaming or enjoying music, we have gear to suit your needs. Shop with Gadget BD and upgrade your everyday life.",
+    email: "support@gadgetbd.nexus.market",
     phone: "+880 1711-904820",
     supportHours: "Sat – Thu, 9:00 AM – 8:00 PM BST",
-    address: "Level 4, Suite 402, Multiplan Center, New Elephant Road",
-    city: "Dhaka",
-    postalCode: "1205",
+    address:
+      "Chattogram Computer City (1st Floor 1401), Sk. Mujib Road, Chowmuhony, Chattogram",
+    city: "Chattogram",
+    postalCode: "4100",
     logoUrl: "/src/assets/images/merchant_store_logo_1794571595624.jpg",
     bannerUrl: "/src/assets/images/merchant_store_banner_1794571596713.jpg",
   },

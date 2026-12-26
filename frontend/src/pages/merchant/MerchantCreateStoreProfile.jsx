@@ -3,6 +3,7 @@ import { MERCHANT_DASHBOARD_DATA } from "../../merchant/Tample Data/tampleData";
 import sampleStoreLogoImg from "../../assets/images/sampleLogo.png";
 import sampleStoreBannerImg from "../../assets/images/sampleBanner.jpeg";
 import { formatBdPhoneDisplay } from "../auth/RegistrationShared";
+import { useLoaderData } from "react-router";
 
 const DRAFT_STORAGE_KEY = "nexusmarket_store_wizard_draft_v1";
 
@@ -134,9 +135,11 @@ const loadDraftFromStorage = () => {
 
 export const MerchantCreateStoreProfile = ({
   onNavigate = () => {},
-  merchantApplication = {},
   onSaveStoreProfile = () => {},
 }) => {
+  // Load merchant profile data
+  const merchantApplication = useLoaderData();
+
   const initialDraft = loadDraftFromStorage();
 
   const [currentStep, setCurrentStep] = useState(() => initialDraft?.step || 1);
@@ -164,9 +167,9 @@ export const MerchantCreateStoreProfile = ({
   const [citySearch, setCitySearch] = useState("");
   const cityDropdownRef = useRef(null);
 
-  const applicationId = merchantApplication.applicationId || "NM-2026-00125";
-  const ownerName = merchantApplication.ownerName || "Tanvir Ahmed";
-  const sellerType = merchantApplication.sellerType || "Registered Business";
+  const applicationId = "NM-00" + merchantApplication.id;
+  const ownerName = merchantApplication.ownerName;
+  const sellerType = merchantApplication.sellerType;
   const appEmail = merchantApplication?.email?.trim() || "";
   const appPhone = merchantApplication?.phone?.trim() || "";
   const hasAppContact = Boolean(appEmail || appPhone);
@@ -350,18 +353,18 @@ export const MerchantCreateStoreProfile = ({
   const handleAutofillSampleStore = () => {
     const sample = MERCHANT_DASHBOARD_DATA.storeProfile;
     setForm({
-      name: sample.name || "SonicHub Official",
-      handle: sample.handle || "@sonichub_bd",
+      name: sample.name || "Gadget BD",
+      handle: sample.handle || "@gadget_bd",
       tagline: sample.tagline || "Quality products, trusted service.",
       description: (sample.description || "").slice(0, 500),
       logoUrl: sampleStoreLogoImg,
       bannerUrl: sampleStoreBannerImg,
-      email: sample.email || "support@sonichub.nexus.market",
+      email: sample.email || "support@gadgetbd.nexus.market",
       phone: sample.phone || "+880 1711-904820",
       supportHours: sample.supportHours || "Sat – Thu, 9:00 AM – 8:00 PM",
       address: sample.address || "Level 4, Suite 402, Multiplan Center",
-      city: sample.city || "Dhaka",
-      postalCode: sample.postalCode || "1205",
+      city: sample.city || "Chattogram",
+      postalCode: sample.postalCode || "4100",
     });
     setIsHandleManuallyEdited(true);
     setLogoLoadError(false);
@@ -766,9 +769,9 @@ export const MerchantCreateStoreProfile = ({
     (val) => String(val || "").trim().length > 0,
   );
 
-  const displayName = form.name.trim() || "SonicHub Official";
-  const displayHandle = normalizeHandleValue(form.handle) || "@sonichub_bd";
-  const slugPreview = displayHandle.replace(/^@/, "") || "sonichub_bd";
+  const displayName = form.name.trim() || "Gadget BD";
+  const displayHandle = normalizeHandleValue(form.handle) || "@gadget_bd";
+  const slugPreview = displayHandle.replace(/^@/, "") || "gadget_bd";
   const publicStoreUrl = `nexusmarket.com/store/${slugPreview}`;
   const isHandleValidFormat = /^@[a-zA-Z0-9-_]{3,30}$/.test(
     normalizeHandleValue(form.handle),
@@ -778,10 +781,10 @@ export const MerchantCreateStoreProfile = ({
   const displayDescription =
     form.description.trim() ||
     "Your store description will appear here once entered in Step 1.";
-  const displayCity = form.city.trim() || "Dhaka";
+  const displayCity = form.city.trim() || "Chattogram";
   const displayHours =
     form.supportHours.trim() || "Sat – Thu, 9:00 AM – 8:00 PM";
-  const displayEmail = form.email.trim() || "support@sonichub.nexus.market";
+  const displayEmail = form.email.trim() || "support@gadgetbd.nexus.market";
 
   // 4. Success Screen after successful store creation
   if (createdStore) {
@@ -1420,7 +1423,7 @@ export const MerchantCreateStoreProfile = ({
                   value={form.name}
                   aria-invalid={Boolean(errors.name)}
                   onChange={(e) => updateField("name", e.target.value)}
-                  placeholder="e.g. SonicHub Official"
+                  placeholder="e.g. Gadget BD"
                   className={`w-full h-11 px-3.5 rounded-xl text-sm text-on-surface focus:outline-none focus:ring-1 border ${
                     errors.name
                       ? "bg-error/[0.04] border-error focus:ring-error"
@@ -1469,7 +1472,7 @@ export const MerchantCreateStoreProfile = ({
                   aria-invalid={Boolean(errors.handle)}
                   onChange={(e) => updateField("handle", e.target.value)}
                   onBlur={handleHandleBlur}
-                  placeholder="e.g. @sonichub_bd"
+                  placeholder="e.g. @gadget_bd"
                   className={`w-full h-11 px-3.5 rounded-xl text-sm text-on-surface font-mono focus:outline-none focus:ring-1 border ${
                     errors.handle
                       ? "bg-error/[0.04] border-error focus:ring-error"
@@ -1876,7 +1879,7 @@ export const MerchantCreateStoreProfile = ({
                     value={form.email}
                     aria-invalid={Boolean(errors.email)}
                     onChange={(e) => updateField("email", e.target.value)}
-                    placeholder="support@sonichub.nexus.market"
+                    placeholder="support@gadgetbd.nexus.market"
                     className={`w-full h-11 px-3.5 rounded-xl text-sm text-on-surface focus:outline-none focus:ring-1 border ${
                       errors.email
                         ? "bg-error/[0.04] border-error focus:ring-error"
@@ -2000,7 +2003,7 @@ export const MerchantCreateStoreProfile = ({
                   value={form.address}
                   aria-invalid={Boolean(errors.address)}
                   onChange={(e) => updateField("address", e.target.value)}
-                  placeholder="Level 4, Suite 402, Multiplan Center, New Elephant Road"
+                  placeholder="Chattogram Computer City (1st Floor 1401), Sk. Mujib Road, Chowmuhony, Chattogram"
                   className={`w-full h-11 px-3.5 rounded-xl text-sm text-on-surface focus:outline-none focus:ring-1 border ${
                     errors.address
                       ? "bg-error/[0.04] border-error focus:ring-error"
@@ -2184,7 +2187,7 @@ export const MerchantCreateStoreProfile = ({
                         e.target.value.replace(/[^\d]/g, "").slice(0, 4),
                       )
                     }
-                    placeholder="1205"
+                    placeholder="4100"
                     className={`w-full h-11 px-3.5 rounded-xl text-sm text-on-surface font-mono focus:outline-none focus:ring-1 border ${
                       errors.postalCode
                         ? "bg-error/[0.04] border-error focus:ring-error"

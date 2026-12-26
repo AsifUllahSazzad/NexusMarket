@@ -11,6 +11,7 @@ import { MerchantCreateStoreProfile } from "../pages/merchant/MerchantCreateStor
 import MerchantRegistration from "../pages/auth/MerchantRegistration";
 
 import { merchantNoStoreLoader } from "../merchant/loader/merchantNoStoreLoader";
+import merchantCreateStoreLoader from "../merchant/loader/merchantCreateStoreLoader";
 // import { merchantDashboardLoader } from "../merchant/loader/merchantDashboardLoader";
 
 // import HelloBangladesh from "../../code";
@@ -43,6 +44,7 @@ const router = createBrowserRouter([
       {
         path: "/merchant/create-store",
         element: <MerchantCreateStoreProfile />,
+        loader: merchantCreateStoreLoader,
       },
       // {
       //   path: "/merchant/dashboard",
