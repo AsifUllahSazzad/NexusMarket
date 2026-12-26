@@ -530,7 +530,7 @@ export const MerchantStoreProfileView = ({
                 value={form.name}
                 aria-invalid={Boolean(errors.name)}
                 onChange={(e) => updateField("name", e.target.value)}
-                placeholder="e.g. SonicHub Official"
+                placeholder="e.g. Gadget BD"
                 className={`w-full h-10 px-3 rounded-xl text-on-surface focus:outline-none focus:ring-1 border ${
                   errors.name
                     ? "bg-error/[0.04] border-error focus:ring-error"
@@ -559,7 +559,7 @@ export const MerchantStoreProfileView = ({
                 value={form.handle}
                 aria-invalid={Boolean(errors.handle)}
                 onChange={(e) => updateField("handle", e.target.value)}
-                placeholder="e.g. @sonichub_bd"
+                placeholder="e.g. @gadget_bd"
                 className={`w-full h-10 px-3 rounded-xl text-on-surface font-mono focus:outline-none focus:ring-1 border ${
                   errors.handle
                     ? "bg-error/[0.04] border-error focus:ring-error"
@@ -589,7 +589,7 @@ export const MerchantStoreProfileView = ({
               value={form.tagline}
               aria-invalid={Boolean(errors.tagline)}
               onChange={(e) => updateField("tagline", e.target.value)}
-              placeholder="e.g. Direct-from-maker spatial acoustics & precision desk hardware."
+              placeholder="e.g. Quality Gadgets at Fair Prices, Chosen to Fit Your Life and Your Budget."
               className={`w-full h-10 px-3 rounded-xl text-on-surface focus:outline-none focus:ring-1 border ${
                 errors.tagline
                   ? "bg-error/[0.04] border-error focus:ring-error"
@@ -790,7 +790,7 @@ export const MerchantStoreProfileView = ({
                 value={form.postalCode}
                 aria-invalid={Boolean(errors.postalCode)}
                 onChange={(e) => updateField("postalCode", e.target.value)}
-                placeholder="1205"
+                placeholder="4100"
                 className={`w-full h-10 px-3 rounded-xl text-on-surface font-mono focus:outline-none focus:ring-1 border ${
                   errors.postalCode
                     ? "bg-error/[0.04] border-error focus:ring-error"

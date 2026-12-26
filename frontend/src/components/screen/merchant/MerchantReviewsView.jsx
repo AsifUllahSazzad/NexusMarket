@@ -212,7 +212,7 @@ export const MerchantReviewsView = ({ reviews, onSaveReply }) => {
                     <div className="mt-2 pt-3 border-t border-outline-variant/30 pl-4 space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-primary">
-                          Store Response · SonicHub Official
+                          Store Response · Gadget BD
                         </span>
                         <button
                           type="button"
