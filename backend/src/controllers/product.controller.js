@@ -1,6 +1,7 @@
 import {
   createProductModel,
   getMerchantProductsModel,
+  updateMerchantProductStockModel,
   updateProductListingStatusModel,
 } from "../models/productModel.js";
 
@@ -21,7 +22,7 @@ export const createProductController = async (req, res, next) => {
     // Merchant ID comes from verified JWT
     const merchantId = req.user.id;
 
-    console.log("-->Before Database");
+    // console.log("-->Before Database");
 
     const product = await createProductModel(merchantId, {
       productName: productName.trim(),
@@ -34,7 +35,7 @@ export const createProductController = async (req, res, next) => {
       status: listingStatus,
     });
 
-    console.log("-->After Database");
+    // console.log("-->After Database");
 
     // Calculated stock status
     product.status =
@@ -44,7 +45,7 @@ export const createProductController = async (req, res, next) => {
           ? "Low Stock"
           : "In Stock";
 
-    console.log("43.-->Product Status", product.status);
+    // console.log("43.-->Product Status", product.status);
 
     return res.status(201).json({
       success: true,
@@ -104,7 +105,7 @@ export const getMerchantProductsController = async (req, res, next) => {
       };
     });
 
-    console.log(normalizedProducts);
+    // console.log(normalizedProducts);
 
     return res.status(200).json({
       success: true,
@@ -158,61 +159,72 @@ export const updateProductListingStatusController = async (req, res, next) => {
   }
 };
 
-// // Update Only Single Product Stock
-// export const changeProductStock = async (req, res) => {
-//   try {
-//     const userId = req.user?.id;
-//     const productId = Number(req.params.productId);
-//     const { change } = req.body;
+// Update Only Single Product Stock - Stock Changes
+export const updateProductStockController = async (req, res) => {
+  try {
+    const merchantId = req.user?.id;
+    const { productId } = req.params;
+    const { change } = req.body;
 
-//     // Validate authenticated user
-//     if (!userId) {
-//       return res.status(401).json({
-//         success: false,
-//         message: "Authentication required.",
-//       });
-//     }
+    // Validate authenticated user
+    if (!merchantId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+    }
 
-//     // Validate product ID
-//     if (!Number.isSafeInteger(productId) || productId <= 0) {
-//       return res.status(400).json({
-//         success: false,
-//         message: "Invalid product ID.",
-//       });
-//     }
+    if (!Number.isInteger(change) || ![-1, 1].includes(change)) {
+      return res.status(400).json({
+        message: "Stock change must be either 1 or -1.",
+      });
+    }
 
-//     // Only allow +1 or -1
-//     if (change !== 1 && change !== -1) {
-//       return res.status(400).json({
-//         success: false,
-//         message: "Stock change must be either 1 or -1.",
-//       });
-//     }
+    // console.log("Before DB")
 
-//     // Update database
-//     const product = await updateMerchantProductStock(userId, productId, change);
+    // Update database
+    const product = await updateMerchantProductStockModel(
+      merchantId,
+      productId,
+      change,
+    );
 
-//     if (!product) {
-//       return res.status(404).json({
-//         success: false,
-//         message: "Product not found, unauthorized, or insufficient stock.",
-//       });
-//     }
+    // console.log("AFter DB")
 
-//     return res.status(200).json({
-//       success: true,
-//       message: "Product stock updated successfully.",
-//       product,
-//     });
-//   } catch (error) {
-//     console.error("Change product stock error:", error);
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found, unauthorized, or insufficient stock.",
+      });
+    }
 
-//     return res.status(500).json({
-//       success: false,
-//       message: "Failed to update product stock.",
-//     });
-//   }
-// };
+    const stockStatus =
+      product.stock === 0
+        ? "Out of Stock"
+        : product.stock <= 10
+          ? "Low Stock"
+          : "In Stock";
+
+    console.log(stockStatus);
+
+    return res.status(200).json({
+      message: "Stock updated successfully.",
+      product: {
+        id: product.id,
+        stock: product.stock,
+        status: stockStatus,
+        listingStatus: product.listing_status,
+      },
+    });
+  } catch (error) {
+    console.error("Change product stock error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update product stock.",
+    });
+  }
+};
 
 // // Update Product Details
 // export const editMerchantProduct = async (req, res) => {

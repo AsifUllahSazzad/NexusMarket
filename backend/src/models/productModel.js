@@ -97,30 +97,23 @@ export const updateProductListingStatusModel = async (
   return rows[0] || null;
 };
 
-// // Update Product Stock
-// export const updateMerchantProductStock = async (userId, productId, change) => {
-//   const query = `
-//     UPDATE products
-//     SET
-//       stock_quantity = stock_quantity + $1,
-//       updated_at = NOW()
-//     WHERE
-//       id = $2
-//       AND merchant_id = $3
-//       AND stock_quantity + $1 >= 0
-//     RETURNING
-//       id,
-//       merchant_id AS "merchantId",
-//       stock_quantity AS "stockQuantity",
-//       updated_at AS "updatedAt";
-//   `;
+// Update Product Stock - Merchant Product Stock
+export const updateMerchantProductStockModel = async (merchantId, productId, change) => {
+  const query = `
+    UPDATE products
+       SET stock = GREATEST(0, stock + $1),
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2
+         AND merchant_id = $3
+       RETURNING id, stock
+  `;
 
-//   const values = [change, productId, userId];
+  const values = [change, productId, merchantId];
 
-//   const result = await pool.query(query, values);
+  const result = await pool.query(query, values);
 
-//   return result.rows[0] || null;
-// };
+  return result.rows[0] || null;
+};
 
 // // Update full product
 // export const updateMerchantProduct = async ({
