@@ -58,19 +58,19 @@ export const createProductModel = async (merchantId, productData) => {
 };
 
 // Get all products belonging to a merchant
-// export const getMerchantProducts = async (merchantId) => {
-//   const query = `
-//     SELECT
-//       *
-//     FROM products
-//     WHERE merchant_id = $1
-//     ORDER BY created_at DESC
-//   `;
+export const getMerchantProductsModel = async (merchantId) => {
+  const query = `
+    SELECT
+      *
+    FROM products
+    WHERE merchant_id = $1
+    ORDER BY created_at DESC
+  `;
 
-//   const { rows } = await pool.query(query, [merchantId]);
+  const { rows } = await pool.query(query, [merchantId]);
 
-//   return rows;
-// };
+  return rows;
+};
 
 // // Update Product Status
 // export const updateMerchantProductStatus = async (

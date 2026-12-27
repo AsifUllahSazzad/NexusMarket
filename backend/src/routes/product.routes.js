@@ -3,7 +3,7 @@ import { Router } from "express";
 import { authenticateToken } from "../middleware/authenticateToken.js";
 
 import { requireApprovedMerchant } from "../middleware/requireApprovedMerchant.js";
-import { createProductController } from "../controllers/product.controller.js";
+import { createProductController, getMerchantProductsController } from "../controllers/product.controller.js";
 import { createProductValidator } from "../validators/productValidator.js";
 import { validate } from "../middleware/validate.middleware.js";
 
@@ -16,7 +16,7 @@ router.use(authenticateToken, requireApprovedMerchant);
 router.post("/", createProductValidator, validate, createProductController);
 
 // Get all products belonging to logged-in merchant
-// router.get("/", getMerchantProductsController);
+router.get("/", getMerchantProductsController);
 
 // Single drop down menu status update
 // router.patch("/:productId/status", changeProductStatus);

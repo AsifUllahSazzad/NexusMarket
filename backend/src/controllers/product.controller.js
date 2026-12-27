@@ -1,8 +1,10 @@
-import { createProductModel } from "../models/productModel.js";
+import {
+  createProductModel,
+  getMerchantProductsModel,
+} from "../models/productModel.js";
 
 // Create product
 export const createProductController = async (req, res, next) => {
-
   try {
     const {
       productName,
@@ -64,22 +66,52 @@ export const createProductController = async (req, res, next) => {
   }
 };
 
-// // Get all products belonging to logged-in merchant
-// export const getMerchantProductsController = async (req, res, next) => {
-//   try {
-//     const merchantId = req.user.id;
+// Get all products belonging to logged-in merchant
+export const getMerchantProductsController = async (req, res, next) => {
+  try {
+    const merchantId = req.user.id;
 
-//     const products = await getMerchantProducts(merchantId);
+    const products = await getMerchantProductsModel(merchantId);
 
-//     return res.status(200).json({
-//       success: true,
-//       count: products.length,
-//       data: products,
-//     });
-//   } catch (error) {
-//     next(error);
-//   }
-// };
+    const normalizedProducts = products.map((product) => {
+      const stock = Number(product.stock_quantity);
+
+      return {
+        id: product.id,
+
+        merchantId: product.merchant_id,
+
+        name: product.product_name?.trim() || "",
+        sku: product.sku?.trim() || "",
+        imageUrl: product.image_url || "",
+        description: product.description?.trim() || "",
+        category: product.category?.trim() || "",
+
+        priceBDT: Number(product.price),
+        stock,
+
+        sold30d: Number(product.sold_30d || 0),
+
+        listingStatus: product.status,
+
+        // Dynamically calculate stock availability
+        status:
+          stock === 0 ? "Out of Stock" : stock <= 10 ? "Low Stock" : "In Stock",
+
+        createdAt: product.created_at,
+        updatedAt: product.updated_at,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      count: normalizedProducts.length,
+      products: normalizedProducts,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 
 // // Update Only Single Product Status
 // export const changeProductStatus = async (req, res) => {
