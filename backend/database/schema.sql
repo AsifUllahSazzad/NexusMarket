@@ -258,13 +258,101 @@ ON merchant_stores(city);
 -- --------------------------------------------------
 
 
+-- -- Merchant Products
+CREATE TABLE products (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+    -- Merchant Relationship
+    merchant_id BIGINT NOT NULL,
+
+    -- Product Information
+    name VARCHAR(255) NOT NULL,
+
+    sku VARCHAR(100) NOT NULL,
+
+    category VARCHAR(100) NOT NULL,
+
+    description TEXT NOT NULL,
+
+    -- Product Image
+    image_url TEXT,
+
+    -- Pricing (BDT)
+    price_bdt NUMERIC(12, 2) NOT NULL,
+
+    -- Inventory Management
+    stock INTEGER NOT NULL DEFAULT 0,
+
+    -- Product Listing Status
+    listing_status VARCHAR(20) NOT NULL DEFAULT 'Draft'
+        CHECK (
+            listing_status IN ('Active', 'Draft', 'Archived')
+        ),
+
+    -- Sales Information
+    sold_30d INTEGER NOT NULL DEFAULT 0,
+
+    -- Timestamps
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    -- Foreign Key
+    CONSTRAINT fk_product_merchant
+        FOREIGN KEY (merchant_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+
+    -- Unique SKU per merchant
+    CONSTRAINT uq_merchant_product_sku
+        UNIQUE (merchant_id, sku),
+
+    -- Validation
+    CONSTRAINT chk_product_price
+        CHECK (price_bdt > 0),
+
+    CONSTRAINT chk_product_stock
+        CHECK (stock >= 0),
+
+    CONSTRAINT chk_product_sold_30d
+        CHECK (sold_30d >= 0),
+
+    CONSTRAINT chk_product_name
+        CHECK (LENGTH(TRIM(name)) > 0),
+
+    CONSTRAINT chk_product_sku
+        CHECK (LENGTH(TRIM(sku)) > 0),
+
+    CONSTRAINT chk_product_category
+        CHECK (LENGTH(TRIM(category)) > 0)
+);
+
+
+CREATE INDEX idx_products_merchant_id
+ON products(merchant_id);
+
+CREATE INDEX idx_products_category
+ON products(category);
+
+CREATE INDEX idx_products_listing_status
+ON products(listing_status);
+
+CREATE INDEX idx_products_created_at
+ON products(created_at);
+
+CREATE INDEX idx_products_merchant_status
+ON products(merchant_id, listing_status);
+
+-------------------------------------- End
+
+
 --   -----------------------Check------------------------
 SELECT * FROM users;
 SELECT * FROM merchant_applications;
 select * from merchant_application_resubmissions;
 SELECT * FROM merchant_stores;
-SELECT * FROM buyer_profiles;
 SELECT * FROM products;
+SELECT * FROM buyer_profiles;
 
 
 DELETE FROM users WHERE email = 'asif@gmail.com';
@@ -275,13 +363,13 @@ DELETE FROM users;
 DELETE FROM merchant_applications;
 DELETE FROM merchant_application_resubmissions;
 DELETE FROM merchant_stores;
-DELETE FROM buyer_profiles;
 DELETE FROM products;
+DELETE FROM buyer_profiles;
 
 -- Drop the tables
 DROP TABLE users CASCADE;
 DROP TABLE merchant_applications CASCADE;
 DROP TABLE merchant_application_resubmissions CASCADE;
-DROP TABLE buyer_profiles CASCADE;
-DROP TABLE products CASCADE;
 DROP TABLE merchant_stores CASCADE;
+DROP TABLE products CASCADE;
+DROP TABLE buyer_profiles CASCADE;
