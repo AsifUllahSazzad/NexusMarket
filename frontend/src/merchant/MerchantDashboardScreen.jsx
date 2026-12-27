@@ -37,12 +37,11 @@ const MerchantDashboardScreen = ({
   } = MERCHANT_DASHBOARD_DATA;
 
   // Load Data
-  const loadData = useLoaderData();
+  const { products: loadedProducts } = useLoaderData();
 
-  const externalProducts = loadData.products
+  const [products, setProducts] = useState(loadedProducts);
 
-  console.log(externalProducts)
-
+  // console.log(externalProducts);
 
   const [activeNav, setActiveNav] = useState("dashboard");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(true);
@@ -81,12 +80,12 @@ const MerchantDashboardScreen = ({
   const [internalProducts, setInternalProducts] = useState(
     MERCHANT_DASHBOARD_DATA.inventoryProducts,
   );
-  const products = externalProducts ?? internalProducts;
-  const setProducts = (updater) => {
-    const next = typeof updater === "function" ? updater(products) : updater;
-    setInternalProducts(next);
-    onProductsChange?.(next);
-  };
+  // const products = externalProducts ?? internalProducts;
+  // const setProducts = (updater) => {
+  //   const next = typeof updater === "function" ? updater(products) : updater;
+  //   setInternalProducts(next);
+  //   onProductsChange?.(next);
+  // };
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
   const [isPublicStoreOpen, setIsPublicStoreOpen] = useState(false);
   const [newProductImageError, setNewProductImageError] = useState(false);
@@ -190,11 +189,56 @@ const MerchantDashboardScreen = ({
     );
   };
 
-  const handleToggleListingStatus = (productId, listingStatus) => {
-    setProducts((prev) =>
-      prev.map((p) => (p.id === productId ? { ...p, listingStatus } : p)),
-    );
-    setBannerMessage(`Product status updated to ${listingStatus}.`);
+  // Update Listing Status - Changing
+  const handleToggleListingStatus = async (productId, listingStatus) => {
+    try {
+      const token = localStorage.getItem("token");
+
+      if (!token) {
+        setBannerMessage("Your session has expired. Please log in again.");
+        return;
+      }
+
+      const response = await axios.patch(
+        `http://localhost:3000/api/merchant/products/${productId}/status`,
+        { listingStatus },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+      // console.log(response.data);
+
+      const updatedProduct = response.data.product;
+
+
+      setProducts((prev) => {
+        const updatedProducts = prev.map((product) => {
+          if (String(product.id) === String(updatedProduct.id)) {
+            return {
+              ...product,
+              listingStatus: updatedProduct.listingStatus,
+            };
+          }
+
+          return product;
+        });
+
+
+        return updatedProducts;
+      });
+
+      setBannerMessage(
+        `Product status updated to ${updatedProduct.listingStatus}.`,
+      );
+    } catch (error) {
+      console.error("Failed to update listing status:", error.response?.data);
+
+      setBannerMessage(
+        error.response?.data?.message || "Failed to update product status.",
+      );
+    }
   };
 
   // Updated Product - Edit

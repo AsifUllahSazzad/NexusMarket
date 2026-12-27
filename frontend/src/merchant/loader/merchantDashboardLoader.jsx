@@ -19,6 +19,8 @@ const merchantDashboardLoader = async () => {
       },
     );
 
+    console.log(response.data)
+
     return {
       products: response.data.products || [],
     };
