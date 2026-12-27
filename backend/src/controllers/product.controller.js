@@ -1,6 +1,7 @@
 import {
   createProductModel,
   getMerchantProductsModel,
+  updateProductListingStatusModel,
 } from "../models/productModel.js";
 
 // Create product
@@ -81,18 +82,18 @@ export const getMerchantProductsController = async (req, res, next) => {
 
         merchantId: product.merchant_id,
 
-        name: product.product_name?.trim() || "",
+        name: product.name?.trim() || "",
         sku: product.sku?.trim() || "",
         imageUrl: product.image_url || "",
         description: product.description?.trim() || "",
         category: product.category?.trim() || "",
 
-        priceBDT: Number(product.price),
-        stock,
+        priceBDT: Number(product.price_bdt),
+        stock: product.stock,
 
         sold30d: Number(product.sold_30d || 0),
 
-        listingStatus: product.status,
+        listingStatus: product.listing_status,
 
         // Dynamically calculate stock availability
         status:
@@ -102,6 +103,8 @@ export const getMerchantProductsController = async (req, res, next) => {
         updatedAt: product.updated_at,
       };
     });
+
+    console.log(normalizedProducts);
 
     return res.status(200).json({
       success: true,
@@ -113,62 +116,47 @@ export const getMerchantProductsController = async (req, res, next) => {
   }
 };
 
-// // Update Only Single Product Status
-// export const changeProductStatus = async (req, res) => {
-//   try {
-//     const userId = req.user?.id;
-//     const productId = Number(req.params.productId);
+// Update Only Single Product Status - Listing Status
+export const updateProductListingStatusController = async (req, res, next) => {
+  try {
+    const merchantId = req.user.id;
+    const { productId } = req.params;
+    const { listingStatus } = req.body;
 
-//     const status =
-//       typeof req.body.status === "string"
-//         ? req.body.status.trim().toLowerCase()
-//         : "";
+    const allowedStatuses = ["Active", "Draft", "Archived"];
 
-//     // Validate authenticated user
-//     if (!userId) {
-//       return res.status(401).json({
-//         success: false,
-//         message: "Authentication required.",
-//       });
-//     }
+    if (!allowedStatuses.includes(listingStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product listing status.",
+      });
+    }
 
-//     // Validate product ID
-//     if (!Number.isSafeInteger(productId) || productId <= 0) {
-//       return res.status(400).json({
-//         success: false,
-//         message: "Invalid product ID.",
-//       });
-//     }
+    const product = await updateProductListingStatusModel(
+      merchantId,
+      productId,
+      listingStatus,
+    );
 
-//     // Update database
-//     const product = await updateMerchantProductStatus(
-//       userId,
-//       productId,
-//       status,
-//     );
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found.",
+      });
+    }
 
-//     if (!product) {
-//       return res.status(404).json({
-//         success: false,
-//         message: "Product not found or you do not own this product.",
-//       });
-//     }
-
-//     // Success
-//     return res.status(200).json({
-//       success: true,
-//       message: "Product status updated successfully.",
-//       product,
-//     });
-//   } catch (error) {
-//     console.error("Change product status error:", error);
-
-//     return res.status(500).json({
-//       success: false,
-//       message: "Failed to update product status.",
-//     });
-//   }
-// };
+    return res.status(200).json({
+      success: true,
+      message: "Product listing status updated successfully.",
+      product: {
+        id: product.id,
+        listingStatus: product.listing_status,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 
 // // Update Only Single Product Stock
 // export const changeProductStock = async (req, res) => {

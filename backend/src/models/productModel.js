@@ -72,33 +72,30 @@ export const getMerchantProductsModel = async (merchantId) => {
   return rows;
 };
 
-// // Update Product Status
-// export const updateMerchantProductStatus = async (
-//   userId,
-//   productId,
-//   status,
-// ) => {
-//   const query = `
-//     UPDATE products
-//     SET
-//       status = $1,
-//       updated_at = NOW()
-//     WHERE
-//       id = $2
-//       AND merchant_id = $3
-//     RETURNING
-//       id,
-//       merchant_id AS "merchantId",
-//       status,
-//       updated_at AS "updatedAt";
-//   `;
+// Update Product Status - Merchant Product Listing Status
+export const updateProductListingStatusModel = async (
+  merchantId,
+  productId,
+  listingStatus,
+) => {
+  const query = `
+    UPDATE products
+    SET
+      listing_status = $1,
+      updated_at = CURRENT_TIMESTAMP
+    WHERE id = $2
+      AND merchant_id = $3
+    RETURNING id, listing_status;
+  `;
 
-//   const values = [status, productId, userId];
+  const { rows } = await pool.query(query, [
+    listingStatus,
+    productId,
+    merchantId,
+  ]);
 
-//   const result = await pool.query(query, values);
-
-//   return result.rows[0] || null;
-// };
+  return rows[0] || null;
+};
 
 // // Update Product Stock
 // export const updateMerchantProductStock = async (userId, productId, change) => {
