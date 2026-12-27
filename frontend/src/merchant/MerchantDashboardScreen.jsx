@@ -288,7 +288,7 @@ const MerchantDashboardScreen = ({
   // Updated Product - Edit
 
   const handleEditProduct = async (updatedProduct) => {
-    // 1. Frontend validation
+    // Frontend validation
     const errors = validateProduct(
       updatedProduct,
       Boolean(updatedProduct.imageBroken),
@@ -307,7 +307,7 @@ const MerchantDashboardScreen = ({
       return false;
     }
 
-    // 2. Authentication
+    // Authentication
     const token = localStorage.getItem("token");
 
     if (!token) {
@@ -315,7 +315,7 @@ const MerchantDashboardScreen = ({
       return false;
     }
 
-    // 3. Prepare updated product data
+    // Prepare updated product data
     const stockNum = Number(updatedProduct.stock);
 
     const payload = {
@@ -332,7 +332,7 @@ const MerchantDashboardScreen = ({
     try {
       setProductSubmitError("");
 
-      // 4. Send update request to backend
+      // Send update request to backend
       const response = await axios.patch(
         `http://localhost:3000/api/merchant/products/${updatedProduct.id}`,
         payload,
@@ -352,7 +352,7 @@ const MerchantDashboardScreen = ({
         );
       }
 
-      // 5. Normalize backend response
+      // Normalize backend response
       const updated = {
         id: String(savedProduct.id),
         name: savedProduct.name ?? savedProduct.productName,
@@ -371,7 +371,7 @@ const MerchantDashboardScreen = ({
         description: savedProduct.description || "",
       };
 
-      // 6. Update React state after successful backend update
+      // Update React state after successful backend update
       setProducts((prev) =>
         prev.map((product) =>
           String(product.id) === String(updated.id)
@@ -380,7 +380,7 @@ const MerchantDashboardScreen = ({
         ),
       );
 
-      // 7. Clear errors and show success
+      // Clear errors and show success
       setProductErrors({});
       setProductSubmitError("");
 
