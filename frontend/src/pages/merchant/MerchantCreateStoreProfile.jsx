@@ -4,6 +4,7 @@ import sampleStoreLogoImg from "../../assets/images/sampleLogo.png";
 import sampleStoreBannerImg from "../../assets/images/sampleBanner.jpeg";
 import { formatBdPhoneDisplay } from "../auth/RegistrationShared";
 import { useLoaderData } from "react-router";
+import axios from "axios";
 
 const DRAFT_STORAGE_KEY = "nexusmarket_store_wizard_draft_v1";
 
@@ -480,7 +481,8 @@ export const MerchantCreateStoreProfile = ({
     if (!normalizedHandle) {
       nextErrors.handle = "Store Handle is required.";
     } else if (normalizedHandle === "@gadget_bd") {
-      nextErrors.handle = "Handle already exists";
+      nextErrors.handle =
+        "This is a sample handle. Please choose your own Store Handle.";
     } else if (!/^@[a-zA-Z0-9-_]{3,30}$/.test(normalizedHandle)) {
       nextErrors.handle =
         "Handle must start with @ and contain 3–30 letters, numbers, hyphens, or underscores.";
@@ -563,7 +565,7 @@ export const MerchantCreateStoreProfile = ({
     }
 
     // Phone number
-    console.log(phoneDigits);
+    console.log(phoneDigits)
     if (!phoneDigits) {
       nextErrors.phone = "Contact Phone is required.";
     } else if (phoneDigits === "1711904820") {
@@ -702,6 +704,10 @@ export const MerchantCreateStoreProfile = ({
     setIsSubmitting(true);
 
     const normalizedHandle = normalizeHandleValue(form.handle);
+const localPhone = form.phone
+  .replace(/[\s-]/g, "")
+  .replace(/^(\+?880|0)/, "");
+
     const normalizedPayload = {
       name: form.name.trim(),
       handle: normalizedHandle,
@@ -710,7 +716,7 @@ export const MerchantCreateStoreProfile = ({
       logoUrl: form.logoUrl.trim(),
       bannerUrl: form.bannerUrl.trim(),
       email: form.email.trim().toLowerCase(),
-      phone: formatBdPhoneDisplay(form.phone.replace(/[\s-]/g, "").trim()),
+      phone: formatBdPhoneDisplay(localPhone),
       supportHours: form.supportHours.trim(),
       address: form.address.trim(),
       city: form.city.trim(),
@@ -720,18 +726,45 @@ export const MerchantCreateStoreProfile = ({
     console.log("-->", normalizedPayload);
 
     try {
-      await onSaveStoreProfile(normalizedPayload);
+      const token = localStorage.getItem("token");
+
+      if (!token) {
+        throw new Error("Authentication required. Please log in again.");
+      }
+
+      console.log("Before");
+
+      const response = await axios.post(
+        "http://localhost:3000/api/merchant/store/profile",
+        normalizedPayload,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        },
+      );
+
+      console.log("After");
+
+      // Remove saved draft after successful API response
       try {
         window.localStorage.removeItem(DRAFT_STORAGE_KEY);
       } catch {
-        // ignore storage errors
+        // Ignore storage errors
       }
-      setCreatedStore(normalizedPayload);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+
+      // Update success screen
+      setCreatedStore(response.data.store || normalizedPayload);
+
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth",
+      });
     } catch (error) {
       setStepAlert(
-        error?.response?.data?.message ||
-          error?.message ||
+        error.response?.data?.errors[0]?.message ||
+          error?.response?.data ||
           "Unable to create store right now. Please try again.",
       );
     } finally {
