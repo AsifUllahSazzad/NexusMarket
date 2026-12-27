@@ -484,6 +484,8 @@ export const resubmitMerchantApplicationController = async (req, res, next) => {
 
 // Create Merchant Store
 export const postMerchantStore = async (req, res) => {
+  // console.log("->Store", req.body)
+
   try {
     // Get authenticated merchant ID
     const merchantId = req.user?.id;
@@ -515,7 +517,7 @@ export const postMerchantStore = async (req, res) => {
     //  Check whether merchant already has a store
     const existingStore = await hasMerchantStore(merchantId);
 
-    // console.log(existingStore)
+    // console.log("existingStore",existingStore)
 
     if (existingStore) {
       return res.status(409).json({

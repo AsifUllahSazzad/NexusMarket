@@ -331,6 +331,9 @@ export const createMerchantStore = async (merchantId, storeProfileData) => {
     postalCode,
   } = storeProfileData;
 
+
+  console.log("Before")
+
   const query = `
     INSERT INTO merchant_stores (
       merchant_id,

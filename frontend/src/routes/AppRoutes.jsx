@@ -46,11 +46,11 @@ const router = createBrowserRouter([
         element: <MerchantCreateStoreProfile />,
         loader: merchantCreateStoreLoader,
       },
-      // {
-      //   path: "/merchant/dashboard",
-      //   element: <MerchantDashboardScreen />,
-      //   loader: merchantDashboardLoader,
-      // },
+      {
+        path: "/merchant/dashboard",
+        element: <MerchantDashboardScreen />,
+        loader: merchantDashboardLoader,
+      },
     ],
   },
 ]);

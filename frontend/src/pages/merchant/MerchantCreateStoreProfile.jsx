@@ -3,7 +3,7 @@ import { MERCHANT_DASHBOARD_DATA } from "../../merchant/Tample Data/tampleData";
 import sampleStoreLogoImg from "../../assets/images/sampleLogo.png";
 import sampleStoreBannerImg from "../../assets/images/sampleBanner.jpeg";
 import { formatBdPhoneDisplay } from "../auth/RegistrationShared";
-import { useLoaderData } from "react-router";
+import { useLoaderData, useNavigate } from "react-router";
 import axios from "axios";
 
 const DRAFT_STORAGE_KEY = "nexusmarket_store_wizard_draft_v1";
@@ -134,10 +134,7 @@ const loadDraftFromStorage = () => {
   }
 };
 
-export const MerchantCreateStoreProfile = ({
-  onNavigate = () => {},
-  onSaveStoreProfile = () => {},
-}) => {
+export const MerchantCreateStoreProfile = () => {
   // Load merchant profile data
   const merchantApplication = useLoaderData();
 
@@ -174,6 +171,8 @@ export const MerchantCreateStoreProfile = ({
   const appEmail = merchantApplication?.email?.trim() || "";
   const appPhone = merchantApplication?.phone?.trim() || "";
   const hasAppContact = Boolean(appEmail || appPhone);
+
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (createdStore) return;
@@ -565,7 +564,7 @@ export const MerchantCreateStoreProfile = ({
     }
 
     // Phone number
-    console.log(phoneDigits)
+    console.log(phoneDigits);
     if (!phoneDigits) {
       nextErrors.phone = "Contact Phone is required.";
     } else if (phoneDigits === "1711904820") {
@@ -704,9 +703,9 @@ export const MerchantCreateStoreProfile = ({
     setIsSubmitting(true);
 
     const normalizedHandle = normalizeHandleValue(form.handle);
-const localPhone = form.phone
-  .replace(/[\s-]/g, "")
-  .replace(/^(\+?880|0)/, "");
+    const localPhone = form.phone
+      .replace(/[\s-]/g, "")
+      .replace(/^(\+?880|0)/, "");
 
     const normalizedPayload = {
       name: form.name.trim(),
@@ -732,7 +731,7 @@ const localPhone = form.phone
         throw new Error("Authentication required. Please log in again.");
       }
 
-      console.log("Before");
+      // console.log("Before");
 
       const response = await axios.post(
         "http://localhost:3000/api/merchant/store/profile",
@@ -745,7 +744,7 @@ const localPhone = form.phone
         },
       );
 
-      console.log("After");
+      // console.log("After");
 
       // Remove saved draft after successful API response
       try {
@@ -755,16 +754,26 @@ const localPhone = form.phone
       }
 
       // Update success screen
-      setCreatedStore(response.data.store || normalizedPayload);
+      // Save created store response
+      const saved = response.data?.storeProfile || response.data?.store || {};
+      setCreatedStore({ ...normalizedPayload, ...saved });
+
+      // Navigate to Merchant Dashboard after 5 seconds
+      setTimeout(() => {
+        navigate("/merchant/dashboard");
+      }, 5000);
 
       window.scrollTo({
         top: 0,
         behavior: "smooth",
       });
     } catch (error) {
+      const data = error.response?.data;
       setStepAlert(
-        error.response?.data?.errors[0]?.message ||
-          error?.response?.data ||
+        data?.errors?.[0]?.message ||
+          data?.message ||
+          (typeof data === "string" && data) ||
+          (!error.response && error.message) ||
           "Unable to create store right now. Please try again.",
       );
     } finally {
@@ -835,7 +844,7 @@ const localPhone = form.phone
 
   // 4. Success Screen after successful store creation
   if (createdStore) {
-    const createdSlug = createdStore.handle.replace(/^@/, "");
+    const createdSlug = String(createdStore.handle || "").replace(/^@/, "");
     const createdUrl = `nexusmarket.com/store/${createdSlug}`;
 
     return (
@@ -1052,7 +1061,7 @@ const localPhone = form.phone
             </p>
             <button
               type="button"
-              onClick={() => onNavigate("merchant-dashboard")}
+              onClick={() => navigate("/merchant/dashboard")}
               className="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs sm:text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
             >
               <span className="material-symbols-outlined text-lg">
@@ -1316,7 +1325,7 @@ const localPhone = form.phone
 
             <button
               type="button"
-              onClick={() => onNavigate("merchant-dashboard")}
+              onClick={() => navigate("/merchant/dashboard")}
               className="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-xl border border-outline-variant/70 bg-surface-container-lowest hover:bg-surface-container-low text-xs font-semibold text-on-surface transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span className="material-symbols-outlined text-base">
