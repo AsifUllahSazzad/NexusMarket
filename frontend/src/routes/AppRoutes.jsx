@@ -12,10 +12,7 @@ import MerchantRegistration from "../pages/auth/MerchantRegistration";
 import { merchantNoStoreLoader } from "../merchant/loader/merchantNoStoreLoader";
 import merchantCreateStoreLoader from "../merchant/loader/merchantCreateStoreLoader";
 import MerchantDashboardScreen from "../merchant/MerchantDashboardScreen";
-import { merchantDashboardLoader } from "../merchant/loader/merchantDashboardLoader";
-// import { merchantDashboardLoader } from "../merchant/loader/merchantDashboardLoader";
-
-// import HelloBangladesh from "../../code";
+import merchantDashboardLoader from "../merchant/loader/merchantDashboardLoader";
 
 const router = createBrowserRouter([
   {
@@ -49,7 +46,7 @@ const router = createBrowserRouter([
       },
       {
         path: "/merchant/dashboard",
-        element: <MerchantDashboardScreen/>,
+        element: <MerchantDashboardScreen />,
         loader: merchantDashboardLoader,
       },
     ],

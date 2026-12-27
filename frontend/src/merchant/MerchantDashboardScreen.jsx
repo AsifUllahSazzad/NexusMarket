@@ -8,6 +8,7 @@ import { MerchantStoreProfileView } from "../components/screen/merchant/Merchant
 import { MerchantReviewsView } from "../components/screen/merchant/MerchantReviewsView";
 import { MerchantSettingsView } from "../components/screen/merchant/MerchantSettingsView";
 import axios from "axios";
+import { useLoaderData } from "react-router";
 
 const MerchantDashboardScreen = ({
   onNavigate = () => {},
@@ -19,7 +20,6 @@ const MerchantDashboardScreen = ({
   hasCreatedStore = true,
   storeProfile: externalStoreProfile,
   onStoreProfileChange,
-  products: externalProducts,
   onProductsChange,
   orders: externalOrders,
   onOrdersChange,
@@ -35,6 +35,14 @@ const MerchantDashboardScreen = ({
     bestSellingProducts,
     revenueReports,
   } = MERCHANT_DASHBOARD_DATA;
+
+  // Load Data
+  const loadData = useLoaderData();
+
+  const externalProducts = loadData.products
+
+  console.log(externalProducts)
+
 
   const [activeNav, setActiveNav] = useState("dashboard");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(true);

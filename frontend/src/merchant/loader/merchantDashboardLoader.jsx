@@ -1,57 +1,43 @@
 import axios from "axios";
-import { redirect } from "react-router";
 
-const API_URL = "http://localhost:3000/api/merchant";
-
-export const merchantDashboardLoader = async () => {
+const merchantDashboardLoader = async () => {
   try {
     const token = localStorage.getItem("token");
 
-    // Authentication check
     if (!token) {
-      return redirect("/login");
+      throw new Response("Unauthorized. Please log in again.", {
+        status: 401,
+      });
     }
 
-    const config = {
-      headers: {
-        Authorization: `Bearer ${token}`,
+    const response = await axios.get(
+      "http://localhost:3000/api/merchant/products",
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       },
-    };
+    );
 
-    // Check merchant application profile
-    const profileResponse = await axios.get(`${API_URL}/profile`, config);
-
-    const application = profileResponse?.data?.application;
-
-    // Check application status
-    if (!application || application.status !== "approved") {
-      return redirect("/merchant/application-status");
-    }
-
-    // Check merchant store
-    const storeResponse = await axios.get(`${API_URL}/store/profile`, config);
-
-    const { hasStore } = storeResponse.data;
-
-    // Merchant has no store
-    if (!hasStore) {
-      return redirect("/merchant/no-store");
-    }
-
-    // Approved merchant with store
     return {
-      profileResponse,
-      hasStore,
+      products: response.data.products || [],
     };
   } catch (error) {
+    console.error("Failed to load merchant products:", error);
+
     if (error.response?.status === 401) {
-      return redirect("/login");
+      throw new Response("Your session has expired. Please log in again.", {
+        status: 401,
+      });
     }
 
-    if (error.response?.status === 403) {
-      return redirect("/merchant/application-status");
-    }
-
-    throw error;
+    throw new Response(
+      error.response?.data?.message || "Failed to load merchant products.",
+      {
+        status: error.response?.status || 500,
+      },
+    );
   }
 };
+
+export default merchantDashboardLoader;

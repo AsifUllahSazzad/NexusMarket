@@ -14,6 +14,10 @@ export const MerchantProductsView = ({
   onClearProductError = () => {},
   onResetProductErrors = () => {}
 }) => {
+
+
+  console.log(products)
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [editingProduct, setEditingProduct] = useState(null);
