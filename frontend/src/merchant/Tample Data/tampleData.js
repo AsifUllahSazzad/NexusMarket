@@ -1022,7 +1022,7 @@ export const REVIEWS_MOCK = [
 
 export const MERCHANT_DASHBOARD_DATA = {
   store: {
-    id: "sonichub",
+    id: "gadgetbd",
     name: "Gadget BD",
     handle: "@gadget_bd",
     tier: "Verified Flagship Store",

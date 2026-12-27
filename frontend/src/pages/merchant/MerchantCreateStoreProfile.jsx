@@ -479,6 +479,8 @@ export const MerchantCreateStoreProfile = ({
     // Handle name
     if (!normalizedHandle) {
       nextErrors.handle = "Store Handle is required.";
+    } else if (normalizedHandle === "@gadget_bd") {
+      nextErrors.handle = "Handle already exists";
     } else if (!/^@[a-zA-Z0-9-_]{3,30}$/.test(normalizedHandle)) {
       nextErrors.handle =
         "Handle must start with @ and contain 3–30 letters, numbers, hyphens, or underscores.";
@@ -515,6 +517,9 @@ export const MerchantCreateStoreProfile = ({
     // Logo
     if (!form.logoUrl.trim()) {
       nextErrors.logoUrl = "Store Logo is required.";
+    } else if (form.logoUrl.trim() === sampleStoreLogoImg) {
+      nextErrors.logoUrl =
+        "This is a sample logo. Please upload your own Store Logo.";
     } else if (logoLoadError) {
       nextErrors.logoUrl = "Could not load your uploaded Store Logo image.";
     }
@@ -522,6 +527,8 @@ export const MerchantCreateStoreProfile = ({
     // Banner
     if (!form.bannerUrl.trim()) {
       nextErrors.bannerUrl = "Store Banner is required.";
+    } else if (form.bannerUrl.trim() === sampleStoreBannerImg) {
+      nextErrors.bannerUrl = "Please upload your own store banner.";
     } else if (bannerLoadError) {
       nextErrors.bannerUrl = "Could not load your uploaded Store Banner image.";
     }
@@ -545,6 +552,9 @@ export const MerchantCreateStoreProfile = ({
     // Email
     if (!trimmedEmail) {
       nextErrors.email = "Contact Email is required.";
+    } else if (trimmedEmail === "support@gadgetbd.nexus.market") {
+      nextErrors.email =
+        "This is a sample email. Please enter your own contact email.";
     } else if (
       trimmedEmail.length > 255 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
@@ -553,8 +563,12 @@ export const MerchantCreateStoreProfile = ({
     }
 
     // Phone number
+    console.log(phoneDigits);
     if (!phoneDigits) {
       nextErrors.phone = "Contact Phone is required.";
+    } else if (phoneDigits === "1711904820") {
+      nextErrors.phone =
+        "This is a sample number. Please enter your own contact number.";
     } else if (!/^1[3-9]\d{8}$/.test(phoneDigits)) {
       nextErrors.phone =
         "Enter a valid Bangladesh phone number (e.g. +880 1711-904820).";
