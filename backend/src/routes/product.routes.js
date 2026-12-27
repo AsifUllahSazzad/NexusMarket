@@ -6,6 +6,7 @@ import { requireApprovedMerchant } from "../middleware/requireApprovedMerchant.j
 import {
   createProductController,
   getMerchantProductsController,
+  updateMerchantProductController,
   updateProductListingStatusController,
   updateProductStockController,
 } from "../controllers/product.controller.js";
@@ -30,12 +31,12 @@ router.patch("/:productId/status", updateProductListingStatusController);
 router.patch("/:productId/stock", updateProductStockController);
 
 // Single Product full update
-// router.patch(
-//   "/:productId",
-//   createProductValidator,
-//   validate,
-//   editMerchantProduct,
-// );
+router.patch(
+  "/:productId",
+  createProductValidator,
+  validate,
+  updateMerchantProductController,
+);
 
 // Delete Single Product
 // router.delete("/:productId", removeProduct);

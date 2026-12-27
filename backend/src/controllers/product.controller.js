@@ -1,6 +1,7 @@
 import {
   createProductModel,
   getMerchantProductsModel,
+  updateMerchantProductModel,
   updateMerchantProductStockModel,
   updateProductListingStatusModel,
 } from "../models/productModel.js";
@@ -226,87 +227,61 @@ export const updateProductStockController = async (req, res) => {
   }
 };
 
-// // Update Product Details
-// export const editMerchantProduct = async (req, res) => {
-//   try {
-//     const { productId } = req.params;
-//     const merchantId = req.user?.id;
+// Update Product Details - (Single Product Update)
+export const updateMerchantProductController = async (req, res, next) => {
+  // console.log("UpdateProduct:",req.body)
 
-//     // 1. Authentication check
-//     if (!merchantId) {
-//       return res.status(401).json({
-//         success: false,
-//         message: "Authentication required.",
-//       });
-//     }
+  try {
+    const { productId } = req.params;
+    const merchantId = req.user.id;
 
-//     // Receive request data
-//     const {
-//       productName,
-//       sku,
-//       imageUrl,
-//       description,
-//       category,
-//       price,
-//       stockQuantity,
-//       status,
-//     } = req.body;
+    // Validate product ID
+    if (!/^[1-9]\d*$/.test(productId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID.",
+      });
+    }
 
-//     // Optional fields
-//     const normalizedSku =
-//       typeof sku === "string" && sku.trim() ? sku.trim().toUpperCase() : null;
+    const updates = req.body;
 
-//     const normalizedImageUrl =
-//       typeof imageUrl === "string" && imageUrl.trim() ? imageUrl.trim() : null;
+    // 7. Update product through model
+    const updatedProduct = await updateMerchantProductModel({
+      productId,
+      merchantId,
+      updates,
+    });
 
-//     const normalizedDescription =
-//       typeof description === "string" && description.trim()
-//         ? description.trim()
-//         : null;
+    console.log("After DB: ", updatedProduct);
 
-//     const normalizedStatus =
-//       typeof status === "string" ? status.toLowerCase() : "";
+    // 8. Check whether product exists and belongs to merchant
+    if (!updatedProduct) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found.",
+      });
+    }
 
-//     const parsedStock = Number(stockQuantity);
-//     const parsedPrice = Number(price);
+    // 9. Send successful response
+    return res.status(200).json({
+      success: true,
+      message: "Product updated successfully.",
+      product: updatedProduct,
+    });
+  } catch (error) {
+    // Handle duplicate SKU
+    if (error.code === "23505") {
+      return res.status(409).json({
+        success: false,
+        message: "This SKU already exists.",
+      });
+    }
 
-//     // Update database
-//     const updatedProduct = await updateMerchantProduct({
-//       productId,
-//       merchantId: String(merchantId),
-//       productName: productName.trim(),
-//       sku: normalizedSku,
-//       imageUrl: normalizedImageUrl,
-//       description: normalizedDescription,
-//       category: category.trim(),
-//       price: parsedPrice,
-//       stockQuantity: parsedStock,
-//       status: normalizedStatus,
-//     });
+    console.log(error);
 
-//     // Product not found or not owned by merchant
-//     if (!updatedProduct) {
-//       return res.status(404).json({
-//         success: false,
-//         message: "Product not found.",
-//       });
-//     }
-
-//     // Success response
-//     return res.status(200).json({
-//       success: true,
-//       message: "Product updated successfully.",
-//       product: updatedProduct,
-//     });
-//   } catch (error) {
-//     console.error("Edit merchant product error:", error);
-
-//     return res.status(500).json({
-//       success: false,
-//       message: "Failed to update product.",
-//     });
-//   }
-// };
+    next(error);
+  }
+};
 
 // // Delete Single Product
 // export const removeProduct = async (req, res, next) => {

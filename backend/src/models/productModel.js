@@ -98,7 +98,11 @@ export const updateProductListingStatusModel = async (
 };
 
 // Update Product Stock - Merchant Product Stock
-export const updateMerchantProductStockModel = async (merchantId, productId, change) => {
+export const updateMerchantProductStockModel = async (
+  merchantId,
+  productId,
+  change,
+) => {
   const query = `
     UPDATE products
        SET stock = GREATEST(0, stock + $1),
@@ -115,66 +119,81 @@ export const updateMerchantProductStockModel = async (merchantId, productId, cha
   return result.rows[0] || null;
 };
 
-// // Update full product
-// export const updateMerchantProduct = async ({
-//   productId,
-//   merchantId,
-//   productName,
-//   sku,
-//   imageUrl,
-//   description,
-//   category,
-//   price,
-//   stockQuantity,
-//   status,
-// }) => {
-//   const query = `
-//     UPDATE products
-//     SET
-//       product_name = $1,
-//       sku = $2,
-//       image_url = $3,
-//       description = $4,
-//       category = $5,
-//       price = $6,
-//       stock_quantity = $7,
-//       status = $8,
-//       updated_at = NOW()
-//     WHERE
-//       id = $9
-//       AND merchant_id = $10
-//     RETURNING
-//       id,
-//       merchant_id,
-//       product_name,
-//       sku,
-//       image_url,
-//       description,
-//       category,
-//       price,
-//       stock_quantity,
-//       status,
-//       created_at,
-//       updated_at;
-//   `;
+// Update an existing merchant product - Model
+export const updateMerchantProductModel = async ({
+  productId,
+  merchantId,
+  updates,
+}) => {
+  const {
+    productName,
+    sku,
+    category,
+    price,
+    stockQuantity,
+    description,
+    imageUrl,
+    listingStatus,
+  } = updates;
 
-//   const values = [
-//     productName,
-//     sku,
-//     imageUrl,
-//     description,
-//     category,
-//     price,
-//     stockQuantity,
-//     status,
-//     productId,
-//     merchantId,
-//   ];
+  const query = `
+    UPDATE products
+    SET
+      name = $1,
+      sku = $2,
+      category = $3,
+      description = $4,
+      image_url = $5,
+      price_bdt = $6,
+      stock = $7,
+      listing_status = $8
+    WHERE id = $9
+      AND merchant_id = $10
+    RETURNING
+      id,
+      name,
+      sku,
+      category,
+      description,
+      image_url AS "imageUrl",
+      price_bdt,
+      stock,
+      listing_status AS "listingStatus";
+  `;
 
-//   const result = await pool.query(query, values);
+  const values = [
+    productName,
+    sku,
+    category,
+    description,
+    imageUrl,
+    price,
+    stockQuantity,
+    listingStatus,
+    productId,
+    merchantId,
+  ];
 
-//   return result.rows[0] || null;
-// };
+  const result = await pool.query(query, values);
+
+  if (result.rowCount === 0) {
+    return null;
+  }
+
+  const product = result.rows[0];
+
+  return {
+    id: String(product.id),
+    name: product.name,
+    sku: product.sku,
+    category: product.category,
+    priceBDT: Number(product.price_bdt),
+    stock: Number(product.stock),
+    description: product.description,
+    imageUrl: product.imageUrl,
+    listingStatus: product.listingStatus,
+  };
+};
 
 // // Delete Single Product
 // export const deleteProduct = async (productId, merchantId) => {
