@@ -286,55 +286,169 @@ const MerchantDashboardScreen = ({
   };
 
   // Updated Product - Edit
+
   const handleEditProduct = async (updatedProduct) => {
+    // 1. Frontend validation
     const errors = validateProduct(
       updatedProduct,
       Boolean(updatedProduct.imageBroken),
     );
+
     setProductErrors(errors);
-    // console.log("--->",errors)
 
     const errorCount = Object.keys(errors).length;
+
     if (errorCount > 0) {
       setProductSubmitError(
-        `Please fix the ${errorCount} highlighted field${errorCount === 1 ? "" : "s"} above before saving.`,
+        `Please fix the ${errorCount} highlighted field${
+          errorCount === 1 ? "" : "s"
+        } above before saving.`,
       );
       return false;
     }
 
-    const stockNum = Math.max(0, Number(updatedProduct.stock));
-    const stockStatus =
-      stockNum === 0
-        ? "Out of Stock"
-        : stockNum <= 10
-          ? "Low Stock"
-          : "In Stock";
+    // 2. Authentication
+    const token = localStorage.getItem("token");
 
-    const updatedProductData = {
-      ...updatedProduct,
-      name: updatedProduct.name.trim(),
+    if (!token) {
+      setProductSubmitError("Your session has expired. Please log in again.");
+      return false;
+    }
+
+    // 3. Prepare updated product data
+    const stockNum = Number(updatedProduct.stock);
+
+    const payload = {
+      productName: updatedProduct.name.trim(),
       sku: updatedProduct.sku.trim().toUpperCase(),
       category: updatedProduct.category,
-      priceBDT: Number(updatedProduct.priceBDT),
-      stock: stockNum,
-      imageUrl: (updatedProduct.imageUrl || "").trim(),
+      price: Number(updatedProduct.priceBDT),
+      stockQuantity: stockNum,
       description: (updatedProduct.description || "").trim(),
-      listingStatus: updatedProduct.listingStatus || "Active",
-      status: stockStatus,
+      imageUrl: (updatedProduct.imageUrl || "").trim(),
+      listingStatus: updatedProduct.listingStatus || "Draft",
     };
-    delete updatedProductData.imageBroken;
 
-    setProducts((prev) =>
-      prev.map((p) =>
-        String(p.id) === String(updatedProduct.id)
-          ? { ...p, ...updatedProductData }
-          : p,
-      ),
-    );
-    setProductErrors({});
-    setProductSubmitError("");
-    setBannerMessage(`Updated "${updatedProductData.name}".`);
-    return true;
+    try {
+      setProductSubmitError("");
+
+      // 4. Send update request to backend
+      const response = await axios.patch(
+        `http://localhost:3000/api/merchant/products/${updatedProduct.id}`,
+        payload,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        },
+      );
+
+      const savedProduct = response.data.product;
+
+      if (!savedProduct) {
+        throw new Error(
+          "Product updated, but the server returned no product data.",
+        );
+      }
+
+      // 5. Normalize backend response
+      const updated = {
+        id: String(savedProduct.id),
+        name: savedProduct.name ?? savedProduct.productName,
+        sku: savedProduct.sku,
+        category: savedProduct.category,
+        priceBDT: Number(savedProduct.priceBDT ?? savedProduct.price),
+        stock: Number(savedProduct.stock ?? savedProduct.stockQuantity),
+        sold30d: Number(savedProduct.sold30d ?? 0),
+
+        status: getStockStatus(
+          savedProduct.stock ?? savedProduct.stockQuantity,
+        ),
+
+        listingStatus: savedProduct.listingStatus,
+        imageUrl: savedProduct.imageUrl || "",
+        description: savedProduct.description || "",
+      };
+
+      // 6. Update React state after successful backend update
+      setProducts((prev) =>
+        prev.map((product) =>
+          String(product.id) === String(updated.id)
+            ? { ...product, ...updated }
+            : product,
+        ),
+      );
+
+      // 7. Clear errors and show success
+      setProductErrors({});
+      setProductSubmitError("");
+
+      setBannerMessage(`Product "${updated.name}" updated successfully.`);
+
+      return true;
+    } catch (error) {
+      console.error("Update product error:", error.response?.data || error);
+
+      const statusCode = error.response?.status;
+      const responseData = error.response?.data;
+
+      if (statusCode === 401) {
+        setProductSubmitError("Your session has expired. Please log in again.");
+      } else if (statusCode === 403) {
+        setProductSubmitError("You are not authorized to update this product.");
+      } else if (statusCode === 404) {
+        setProductSubmitError("Product not found. It may have been removed.");
+      } else if (statusCode === 409) {
+        setProductErrors((prev) => ({
+          ...prev,
+          sku: responseData?.message || "This SKU already exists.",
+        }));
+
+        setProductSubmitError("Please use a different SKU.");
+      } else if (responseData?.errors?.length) {
+        const fieldMap = {
+          productName: "name",
+          imageUrl: "imageUrl",
+          sku: "sku",
+          price: "priceBDT",
+          stockQuantity: "stock",
+          description: "description",
+        };
+
+        const backendErrors = {};
+        const otherMessages = [];
+
+        responseData.errors.forEach(({ field, message }) => {
+          const formField = fieldMap[field];
+
+          if (formField) {
+            backendErrors[formField] ??= message;
+          } else {
+            otherMessages.push(message);
+          }
+        });
+
+        setProductErrors((prev) => ({
+          ...prev,
+          ...backendErrors,
+        }));
+
+        setProductSubmitError(
+          otherMessages.length
+            ? otherMessages.join(" ")
+            : "Please correct the highlighted fields.",
+        );
+      } else {
+        setProductSubmitError(
+          responseData?.message ||
+            error.message ||
+            "Unable to update product. Please try again.",
+        );
+      }
+
+      return false;
+    }
   };
 
   const handleDeleteProduct = (productId) => {
