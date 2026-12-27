@@ -91,7 +91,8 @@ app.use("/api/admin", adminRoute);
 app.use("/api/merchant", merchantRoute);
 
 // Merchant-Product
-// app.use("/api/merchant/products", productRoute);
+import productRoute from "./routes/product.routes.js";
+app.use("/api/merchant/products", productRoute);
 
 /* ======================================
  5. ERROR HANDLING

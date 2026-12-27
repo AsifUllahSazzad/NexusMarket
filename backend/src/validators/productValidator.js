@@ -1,7 +1,7 @@
 import { body } from "express-validator";
 
 export const createProductValidator = [
-  // 1. Product Title
+  // Product Name
   body("productName")
     .trim()
     .notEmpty()
@@ -10,7 +10,7 @@ export const createProductValidator = [
     .isLength({ min: 3, max: 150 })
     .withMessage("Product name must be between 3 and 150 characters"),
 
-  // 2. Product Image (URL, data URI, or uploaded file)
+  // Product Image
   body("imageUrl").custom((value, { req }) => {
     const hasFile = Boolean(req.file);
     const imageUrl = typeof value === "string" ? value.trim() : "";
@@ -41,7 +41,7 @@ export const createProductValidator = [
     return true;
   }),
 
-  // 3. SKU Code
+  // SKU
   body("sku")
     .trim()
     .notEmpty()
@@ -56,27 +56,25 @@ export const createProductValidator = [
     )
     .toUpperCase(),
 
-  // 4. Price (BDT)
+  // Price
   body("price")
-    .trim()
     .notEmpty()
     .withMessage("Product price is required")
     .bail()
-    .isFloat({ gt: 0 })
-    .withMessage("Price must be greater than 0")
+    .isFloat({ gt: 0, lt: 1000000000 })
+    .withMessage("Price must be greater than 0 and within the allowed limit")
     .toFloat(),
 
-  // 5. Initial Stock
+  // Stock
   body("stockQuantity")
-    .trim()
     .notEmpty()
     .withMessage("Stock quantity is required")
     .bail()
-    .isInt({ min: 0 })
-    .withMessage("Stock must be a non-negative whole number")
+    .isInt({ min: 0, max: 2147483647 })
+    .withMessage("Stock must be a valid non-negative whole number")
     .toInt(),
 
-  // 6. Description
+  // Description
   body("description")
     .trim()
     .notEmpty()
