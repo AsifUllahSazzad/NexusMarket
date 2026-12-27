@@ -16,7 +16,6 @@ export const MerchantProductsView = ({
 }) => {
 
 
-  // console.log(products)
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");

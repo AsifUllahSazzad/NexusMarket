@@ -37,11 +37,32 @@ const MerchantDashboardScreen = ({
   } = MERCHANT_DASHBOARD_DATA;
 
   // Load Data
-  const { products: loadedProducts } = useLoaderData();
+  const { products: loadedProducts = [] } = useLoaderData();
 
-  const [products, setProducts] = useState(loadedProducts);
+  const getStockStatus = (stock) => {
+    const quantity = Number(stock);
 
-  // console.log(externalProducts);
+    if (quantity === 0) return "Out of Stock";
+    if (quantity <= 10) return "Low Stock";
+
+    return "In Stock";
+  };
+
+  const normalizeProduct = (product) => ({
+    ...product,
+    id: String(product.id),
+    stock: Number(product.stock),
+    priceBDT: Number(product.priceBDT ?? product.price),
+    status: getStockStatus(product.stock),
+  });
+
+  const [products, setProducts] = useState(() =>
+    loadedProducts.map(normalizeProduct),
+  );
+
+  useEffect(() => {
+    setProducts(loadedProducts.map(normalizeProduct));
+  }, [loadedProducts]);
 
   const [activeNav, setActiveNav] = useState("dashboard");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(true);
@@ -76,10 +97,6 @@ const MerchantDashboardScreen = ({
   const [orderSearch, setOrderSearch] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("All");
   const [selectedOrder, setSelectedOrder] = useState(null);
-
-  const [internalProducts, setInternalProducts] = useState(
-    MERCHANT_DASHBOARD_DATA.inventoryProducts,
-  );
   // const products = externalProducts ?? internalProducts;
   // const setProducts = (updater) => {
   //   const next = typeof updater === "function" ? updater(products) : updater;
@@ -173,20 +190,49 @@ const MerchantDashboardScreen = ({
     setBannerMessage(`Order ${orderId} updated to ${nextStatus}.`);
   };
 
-  const handleAdjustStock = (productId, delta) => {
-    setProducts((prev) =>
-      prev.map((p) => {
-        if (p.id !== productId) return p;
-        const nextStock = Math.max(0, p.stock + delta);
-        const nextStatus =
-          nextStock === 0
-            ? "Out of Stock"
-            : nextStock <= 10
-              ? "Low Stock"
-              : "In Stock";
-        return { ...p, stock: nextStock, status: nextStatus };
-      }),
-    );
+  // Stock Update - Changing Stock
+  const handleAdjustStock = async (productId, delta) => {
+    try {
+      const token = localStorage.getItem("token");
+
+      if (!token) {
+        setBannerMessage("Your session has expired. Please log in again.");
+        return;
+      }
+
+      const response = await axios.patch(
+        `http://localhost:3000/api/merchant/products/${productId}/stock`,
+        { change: delta },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const updatedProduct = response.data.product;
+
+      setProducts((prev) =>
+        prev.map((product) =>
+          String(product.id) === String(updatedProduct.id)
+            ? {
+                ...product,
+                stock: Number(updatedProduct.stock),
+                status: updatedProduct.status,
+                listingStatus: updatedProduct.listingStatus,
+              }
+            : product,
+        ),
+      );
+
+      setBannerMessage("Stock quantity updated successfully.");
+    } catch (error) {
+      console.error("Stock update error:", error.response?.data);
+
+      setBannerMessage(
+        error.response?.data?.message || "Failed to update stock quantity.",
+      );
+    }
   };
 
   // Update Listing Status - Changing
@@ -212,7 +258,6 @@ const MerchantDashboardScreen = ({
 
       const updatedProduct = response.data.product;
 
-
       setProducts((prev) => {
         const updatedProducts = prev.map((product) => {
           if (String(product.id) === String(updatedProduct.id)) {
@@ -224,7 +269,6 @@ const MerchantDashboardScreen = ({
 
           return product;
         });
-
 
         return updatedProducts;
       });
