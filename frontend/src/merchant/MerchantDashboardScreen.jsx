@@ -1,6 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import axios from "axios";
-import { MERCHANT_DASHBOARD_DATA } from "./merchantData";
+import { MERCHANT_DASHBOARD_DATA } from "../merchant/Tample Data/tampleData";
 import { MerchantProductsView } from "../components/screen/merchant/MerchantProductsView";
 import { MerchantOrdersView } from "../components/screen/merchant/MerchantOrdersView";
 import { MerchantAnalyticsView } from "../components/screen/merchant/MerchantAnalyticsView";
@@ -8,13 +7,25 @@ import { MerchantEarningsView } from "../components/screen/merchant/MerchantEarn
 import { MerchantStoreProfileView } from "../components/screen/merchant/MerchantStoreProfileView";
 import { MerchantReviewsView } from "../components/screen/merchant/MerchantReviewsView";
 import { MerchantSettingsView } from "../components/screen/merchant/MerchantSettingsView";
-import { useLoaderData } from "react-router";
-import { storeProfileTemplateData } from "../merchant/Tample Data/tampleData";
+import axios from "axios";
 
 const MerchantDashboardScreen = ({
   onNavigate = () => {},
+  onLogout,
   currency = "BDT",
   formatPrice = (bdt) => `৳${Number(bdt || 0).toLocaleString()}`,
+  applicationStatus = "approved",
+  merchantApplication = {},
+  hasCreatedStore = true,
+  storeProfile: externalStoreProfile,
+  onStoreProfileChange,
+  products: externalProducts,
+  onProductsChange,
+  orders: externalOrders,
+  onOrdersChange,
+  reviews: externalReviews,
+  onReviewsChange,
+  requestedNav = null,
 }) => {
   const {
     store,
@@ -25,34 +36,53 @@ const MerchantDashboardScreen = ({
     revenueReports,
   } = MERCHANT_DASHBOARD_DATA;
 
-  // Data Load
-  const { profileResponse, hasStore } = useLoaderData();
-
-  const merchantData = profileResponse.data?.application;
-
-  const storeData = hasStore;
-
-  // console.log(merchantData);
-
   const [activeNav, setActiveNav] = useState("dashboard");
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(true);
   const [period, setPeriod] = useState("30d");
   const [chartMetric, setChartMetric] = useState("revenue");
   const [hoveredBarIndex, setHoveredBarIndex] = useState(null);
 
-  const [orders, setOrders] = useState(MERCHANT_DASHBOARD_DATA.recentOrders);
+  useEffect(() => {
+    setIsMobileMenuOpen(activeNav === "dashboard");
+  }, [activeNav]);
+
+  useEffect(() => {
+    if (requestedNav?.nonce && requestedNav?.section) {
+      setActiveNav(
+        requestedNav.section === "overview"
+          ? "dashboard"
+          : requestedNav.section,
+      );
+      setSelectedOrder(null);
+    }
+  }, [requestedNav?.nonce, requestedNav?.section]);
+
+  const [internalOrders, setInternalOrders] = useState(
+    MERCHANT_DASHBOARD_DATA.recentOrders,
+  );
+  const orders = externalOrders ?? internalOrders;
+  const setOrders = (updater) => {
+    const next = typeof updater === "function" ? updater(orders) : updater;
+    setInternalOrders(next);
+    onOrdersChange?.(next);
+  };
   const [orderSearch, setOrderSearch] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("All");
   const [selectedOrder, setSelectedOrder] = useState(null);
 
-  // Product State
-  const [products, setProducts] = useState([]);
-  const [loadingProducts, setLoadingProducts] = useState(true);
-  const [productFetchError, setProductFetchError] = useState("");
-
+  const [internalProducts, setInternalProducts] = useState(
+    MERCHANT_DASHBOARD_DATA.inventoryProducts,
+  );
+  const products = externalProducts ?? internalProducts;
+  const setProducts = (updater) => {
+    const next = typeof updater === "function" ? updater(products) : updater;
+    setInternalProducts(next);
+    onProductsChange?.(next);
+  };
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
+  const [isPublicStoreOpen, setIsPublicStoreOpen] = useState(false);
   const [newProductImageError, setNewProductImageError] = useState(false);
   const [productErrors, setProductErrors] = useState({});
-  const [isSubmittingProduct, setIsSubmittingProduct] = useState(false);
   const [productSubmitError, setProductSubmitError] = useState("");
   const [newProduct, setNewProduct] = useState({
     name: "",
@@ -66,18 +96,33 @@ const MerchantDashboardScreen = ({
   });
 
   const [earnings, setEarnings] = useState(MERCHANT_DASHBOARD_DATA.earnings);
-
-  // Store Profile
-  const [storeProfile, setStoreProfile] = useState(storeData);
-  const [reviews, setReviews] = useState(MERCHANT_DASHBOARD_DATA.reviews);
-  const [settings, setSettings] = useState(merchantData);
+  const [internalStoreProfile, setInternalStoreProfile] = useState(
+    MERCHANT_DASHBOARD_DATA.storeProfile,
+  );
+  const storeProfile = externalStoreProfile ?? internalStoreProfile;
+  const updateStoreProfile = (nextProfile) => {
+    setInternalStoreProfile(nextProfile);
+    onStoreProfileChange?.(nextProfile);
+  };
+  const [internalReviews, setInternalReviews] = useState(
+    MERCHANT_DASHBOARD_DATA.reviews,
+  );
+  const reviews = externalReviews ?? internalReviews;
+  const setReviews = (updater) => {
+    const next = typeof updater === "function" ? updater(reviews) : updater;
+    setInternalReviews(next);
+    onReviewsChange?.(next);
+  };
+  const [settings, setSettings] = useState(MERCHANT_DASHBOARD_DATA.settings);
   const [bannerMessage, setBannerMessage] = useState("");
 
   const baseKpis = kpisByPeriod[period];
-
-  // Current Total Product
-  const currentTotalProducts = products.length;
-
+  const extraProductsCount =
+    products.length - MERCHANT_DASHBOARD_DATA.inventoryProducts.length;
+  const currentTotalProducts = Math.max(
+    0,
+    baseKpis.totalProducts + extraProductsCount,
+  );
   const lowStockCount = products.filter(
     (p) => p.stock > 0 && p.stock <= 10,
   ).length;
@@ -121,138 +166,37 @@ const MerchantDashboardScreen = ({
     setBannerMessage(`Order ${orderId} updated to ${nextStatus}.`);
   };
 
-  // Update Stock
-  const handleAdjustStock = async (productId, delta) => {
-    try {
-      // Validate the stock adjustment
-      if (delta !== 1 && delta !== -1) {
-        throw new Error("Invalid stock adjustment.");
-      }
-
-      const token = localStorage.getItem("token");
-
-      if (!token) {
-        throw new Error("Your session has expired. Please log in again.");
-      }
-
-      // Send stock adjustment to backend
-      const response = await axios.patch(
-        `http://localhost:3000/api/merchant/products/${productId}/stock`,
-        {
-          change: delta,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      if (!response.data.success) {
-        throw new Error(response.data.message || "Failed to update stock.");
-      }
-
-      // Get updated stock from backend
-      const updatedStock = Number(response.data.product.stockQuantity);
-
-      // Update frontend after successful database update
-      setProducts((previousProducts) =>
-        previousProducts.map((product) => {
-          if (String(product.id) !== String(productId)) {
-            return product;
-          }
-
-          const inventoryStatus =
-            updatedStock === 0
-              ? "Out of Stock"
-              : updatedStock <= 10
-                ? "Low Stock"
-                : "In Stock";
-
-          return {
-            ...product,
-            stock: updatedStock,
-            status: inventoryStatus,
-          };
-        }),
-      );
-
-      setBannerMessage("Product stock updated successfully.");
-    } catch (error) {
-      console.error("Stock update error:", error.response?.data || error);
-
-      setBannerMessage(
-        error.response?.data?.message ||
-          error.message ||
-          "Failed to update product stock.",
-      );
-    }
+  const handleAdjustStock = (productId, delta) => {
+    setProducts((prev) =>
+      prev.map((p) => {
+        if (p.id !== productId) return p;
+        const nextStock = Math.max(0, p.stock + delta);
+        const nextStatus =
+          nextStock === 0
+            ? "Out of Stock"
+            : nextStock <= 10
+              ? "Low Stock"
+              : "In Stock";
+        return { ...p, stock: nextStock, status: nextStatus };
+      }),
+    );
   };
 
-  // Update Product Listing Status
-  const handleToggleListingStatus = async (productId, newStatus) => {
-    try {
-      const token = localStorage.getItem("token");
-
-      if (!token) {
-        throw new Error("Your session has expired. Please log in again.");
-      }
-
-      const response = await axios.patch(
-        `http://localhost:3000/api/merchant/products/${productId}/status`,
-        {
-          status: newStatus.toLowerCase(),
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      if (!response.data.success) {
-        throw new Error(
-          response.data.message || "Failed to update listing status.",
-        );
-      }
-
-      const updatedStatus = String(response.data.product.status).toLowerCase();
-
-      const formattedStatus =
-        updatedStatus.charAt(0).toUpperCase() + updatedStatus.slice(1);
-
-      // Update only listingStatus, not inventory status
-      setProducts((previousProducts) =>
-        previousProducts.map((product) =>
-          String(product.id) === String(productId)
-            ? {
-                ...product,
-                listingStatus: formattedStatus,
-              }
-            : product,
-        ),
-      );
-
-      setBannerMessage(`Product listing status updated to ${formattedStatus}.`);
-    } catch (error) {
-      console.error("Status update failed:", error.response?.data || error);
-
-      alert(
-        error.response?.data?.message ||
-          error.message ||
-          "Failed to update product listing status.",
-      );
-    }
+  const handleToggleListingStatus = (productId, listingStatus) => {
+    setProducts((prev) =>
+      prev.map((p) => (p.id === productId ? { ...p, listingStatus } : p)),
+    );
+    setBannerMessage(`Product status updated to ${listingStatus}.`);
   };
 
-  // Update Product
+  // Updated Product - Edit
   const handleEditProduct = async (updatedProduct) => {
-    // Validation Check
-    const errors = validateProduct(updatedProduct, {
-      editingId: updatedProduct.id,
-      imageLoadError: Boolean(updatedProduct.imageBroken),
-    });
+    const errors = validateProduct(
+      updatedProduct,
+      Boolean(updatedProduct.imageBroken),
+    );
     setProductErrors(errors);
+    // console.log("--->",errors)
 
     const errorCount = Object.keys(errors).length;
     if (errorCount > 0) {
@@ -262,117 +206,46 @@ const MerchantDashboardScreen = ({
       return false;
     }
 
-    const token = localStorage.getItem("token");
-    if (!token) {
-      setProductSubmitError("Your session has expired. Please log in again.");
-      return false;
-    }
+    const stockNum = Math.max(0, Number(updatedProduct.stock));
+    const stockStatus =
+      stockNum === 0
+        ? "Out of Stock"
+        : stockNum <= 10
+          ? "Low Stock"
+          : "In Stock";
 
-    const payload = {
-      productName: updatedProduct.name.trim(),
-      imageUrl: updatedProduct.imageUrl.trim(),
+    const updatedProductData = {
+      ...updatedProduct,
+      name: updatedProduct.name.trim(),
       sku: updatedProduct.sku.trim().toUpperCase(),
       category: updatedProduct.category,
-      price: Number(updatedProduct.priceBDT),
-      stockQuantity: Number(updatedProduct.stock),
-      status: String(updatedProduct.listingStatus || "Active").toLowerCase(),
-      description: updatedProduct.description.trim(),
+      priceBDT: Number(updatedProduct.priceBDT),
+      stock: stockNum,
+      imageUrl: (updatedProduct.imageUrl || "").trim(),
+      description: (updatedProduct.description || "").trim(),
+      listingStatus: updatedProduct.listingStatus || "Active",
+      status: stockStatus,
     };
+    delete updatedProductData.imageBroken;
 
-    try {
-      const response = await axios.patch(
-        `http://localhost:3000/api/merchant/products/${updatedProduct.id}`,
-        payload,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        },
-      );
-
-      if (!response.data.success) {
-        throw new Error(response.data.message || "Failed to update product.");
-      }
-
-      // Fetch updated products from backend
-      await fetchMerchantProducts();
-
-      // Clear validation errors
-      setProductErrors({});
-      setProductSubmitError("");
-
-      // Success message
-      setBannerMessage(
-        `Product "${updatedProduct.name}" updated successfully.`,
-      );
-
-      return true;
-    } catch (error) {
-      console.error("Product update error:", error.response?.data || error);
-
-      const message =
-        error.response?.data?.message ||
-        error.message ||
-        "Failed to update product.";
-
-      // Show inside the modal, where the user can actually see it
-      setProductSubmitError(message);
-
-      // Map server-side SKU conflicts onto the field
-      if (/sku/i.test(message)) {
-        setProductErrors((prev) => ({ ...prev, sku: message }));
-      }
-      return false;
-    }
-  };
-
-  const clearProductFieldError = (field) => {
-    if (field && productErrors[field]) {
-      setProductErrors((prev) => {
-        const next = { ...prev };
-        delete next[field];
-        return next;
-      });
-    }
-    if (productSubmitError) {
-      setProductSubmitError("");
-    }
-  };
-
-  const resetProductErrors = () => {
+    setProducts((prev) =>
+      prev.map((p) =>
+        String(p.id) === String(updatedProduct.id)
+          ? { ...p, ...updatedProductData }
+          : p,
+      ),
+    );
     setProductErrors({});
     setProductSubmitError("");
+    setBannerMessage(`Updated "${updatedProductData.name}".`);
+    return true;
   };
 
-  // Delete Product
-  const handleDeleteProduct = async (productId) => {
-    try {
-      const token = localStorage.getItem("token");
-
-      const response = await axios.delete(
-        `http://localhost:3000/api/merchant/products/${productId}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      setProducts((prevProducts) =>
-        prevProducts.filter((product) => product.id !== productId),
-      );
-
-      setBannerMessage(response.data.message);
-    } catch (error) {
-      console.error(
-        "Delete product error:",
-        error.response?.data || error.message,
-      );
-
-      setBannerMessage(
-        error.response?.data?.message || "Failed to delete product.",
-      );
+  const handleDeleteProduct = (productId) => {
+    const target = products.find((p) => p.id === productId);
+    setProducts((prev) => prev.filter((p) => p.id !== productId));
+    if (target) {
+      setBannerMessage(`Removed "${target.name}" from catalog.`);
     }
   };
 
@@ -428,60 +301,76 @@ const MerchantDashboardScreen = ({
     setIsAddProductOpen(false);
   };
 
-  // Product Validation
-  const validateProduct = (
-    product,
-    { editingId = null, imageLoadError = false } = {},
-  ) => {
+  const clearProductFieldError = (field) => {
+    if (field && productErrors[field]) {
+      setProductErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+    if (productSubmitError) {
+      setProductSubmitError("");
+    }
+  };
+
+  const resetProductErrors = () => {
+    setProductErrors({});
+    setProductSubmitError("");
+  };
+
+  const validateProduct = (product, isImageBroken = false) => {
     const errors = {};
-    const trimmedName = String(product.name ?? "").trim();
-    const sku = String(product.sku ?? "").trim();
+    const trimmedName = (product.name || "").trim();
+    const sku = (product.sku || "").trim();
     const rawPrice = String(product.priceBDT ?? "").trim();
     const price = Number(rawPrice);
     const rawStock = String(product.stock ?? "").trim();
     const stock = Number(rawStock);
-    const imageUrl = String(product.imageUrl ?? "").trim();
-    const description = String(product.description ?? "").trim();
+    const imageUrl = (product.imageUrl || "").trim();
+    const description = (product.description || "").trim();
 
     if (!trimmedName) {
-      errors.name = "Product title is required";
+      errors.name = "Product title is required.";
     } else if (trimmedName.length < 3) {
-      errors.name = "Product title must be at least 3 characters";
+      errors.name = "Product title must be at least 3 characters.";
     } else if (trimmedName.length > 150) {
-      errors.name = "Product title cannot exceed 150 characters";
+      errors.name = "Product title cannot exceed 150 characters.";
     }
 
     if (!sku) {
-      errors.sku = "SKU code is required";
+      errors.sku = "SKU code is required.";
     } else if (sku.length < 3 || sku.length > 50) {
-      errors.sku = "SKU must be between 3 and 50 characters";
+      errors.sku = "SKU must be between 3 and 50 characters.";
     } else if (!/^[A-Za-z0-9_-]+$/.test(sku)) {
-      errors.sku = "Use only letters, numbers, hyphens (-), or underscores (_)";
+      errors.sku =
+        "Use only letters, numbers, hyphens (-), or underscores (_).";
     } else if (
       products.some(
         (p) =>
-          String(p.id) !== String(editingId) &&
+          String(p.id) !== String(product.id ?? "") &&
           p.sku.toLowerCase() === sku.toLowerCase(),
       )
     ) {
-      errors.sku = `SKU "${sku.toUpperCase()}" already exists in your catalog`;
+      errors.sku = `SKU "${sku.toUpperCase()}" already exists in your catalog.`;
     }
 
     if (rawPrice === "") {
-      errors.priceBDT = "Price is required";
+      errors.priceBDT = "Price is required.";
     } else if (!Number.isFinite(price) || price <= 0) {
-      errors.priceBDT = "Enter a price greater than 0";
+      errors.priceBDT = "Enter a price greater than 0.";
     }
 
     if (rawStock === "") {
-      errors.stock = "Stock count is required";
+      errors.stock = "Stock count is required.";
     } else if (!Number.isInteger(stock) || stock < 0) {
-      errors.stock = "Enter a whole number of 0 or more";
+      errors.stock = "Enter a whole number of 0 or more.";
     }
 
     if (!imageUrl) {
-      errors.imageUrl = "Image link is required";
-    } else {
+      errors.imageUrl = "Product image is required.";
+    }
+    if (imageUrl) {
       const isDataImage =
         /^data:image\/(jpeg|jpg|png|webp|gif|svg\+xml);base64,/i.test(imageUrl);
       let isValidUrl = false;
@@ -494,43 +383,45 @@ const MerchantDashboardScreen = ({
 
       if (!isValidUrl && !isDataImage) {
         errors.imageUrl =
-          "Enter a valid HTTP/HTTPS image URL or upload a picture";
-      } else if (imageLoadError) {
+          "Enter a valid HTTP/HTTPS image URL or upload a picture.";
+      } else if (isImageBroken) {
         errors.imageUrl =
-          "Could not load image from this URL. Check the link or upload a file";
+          "Could not load image from this URL. Check the link or upload a file.";
       }
     }
 
     if (!description) {
       errors.description = "Product description is required.";
     } else if (description.length < 10) {
-      errors.description = `Add at least ${10 - description.length} more character${10 - description.length === 1 ? "" : "s"} (min. 10)`;
+      errors.description = `Add at least ${10 - description.length} more character${10 - description.length === 1 ? "" : "s"} (min. 10).`;
     } else if (description.length > 2000) {
-      errors.description = "Description cannot exceed 2000 characters";
+      errors.description = "Description cannot exceed 2000 characters.";
     }
 
     return errors;
   };
 
+  const [isAddingProduct, setIsAddingProduct] = useState(false);
   // Add New Product
   const handleAddProduct = async (e) => {
     e.preventDefault();
 
     // Frontend validation
-    const errors = validateProduct(newProduct, {
-      imageLoadError: newProductImageError,
-    });
+    const errors = validateProduct(newProduct, newProductImageError);
     setProductErrors(errors);
 
     const errorCount = Object.keys(errors).length;
+
     if (errorCount > 0) {
       setProductSubmitError(
-        `Please fix the ${errorCount} highlighted field${errorCount === 1 ? "" : "s"} above before saving.`,
+        `Please fix the ${errorCount} highlighted field${
+          errorCount === 1 ? "" : "s"
+        } above before saving.`,
       );
       return;
     }
 
-    // Get authentication token
+    // Check authentication
     const token = localStorage.getItem("token");
 
     if (!token) {
@@ -538,25 +429,26 @@ const MerchantDashboardScreen = ({
       return;
     }
 
-    // Prepare backend payload
-    const payload = {
-      productName: newProduct.name.trim(),
-      imageUrl: newProduct.imageUrl.trim(),
-      sku: newProduct.sku.trim().toUpperCase(),
-      category: newProduct.category,
-      price: Number(newProduct.priceBDT),
-      stockQuantity: Number(newProduct.stock),
-      status: newProduct.listingStatus.toLowerCase(),
-      description: newProduct.description.trim(),
-    };
+    // Prevent duplicate submission
+    if (isAddingProduct) return;
 
-    console.log("Payload:", payload);
+    setIsAddingProduct(true);
+    setProductSubmitError("");
 
     try {
-      setIsSubmittingProduct(true);
-      setBannerMessage("");
+      // 4. Prepare request body using backend validator field names
+      const payload = {
+        productName: newProduct.name.trim(),
+        imageUrl: newProduct.imageUrl.trim(),
+        sku: newProduct.sku.trim().toUpperCase(),
+        category: newProduct.category,
+        price: Number(newProduct.priceBDT),
+        stockQuantity: Number(newProduct.stock),
+        description: newProduct.description.trim(),
+        listingStatus: newProduct.listingStatus || "Draft",
+      };
 
-      // Send data to backend
+      // 5. Send product to backend
       const response = await axios.post(
         "http://localhost:3000/api/merchant/products",
         payload,
@@ -568,51 +460,39 @@ const MerchantDashboardScreen = ({
         },
       );
 
-      console.log("After Data Send");
+      // 6. Get the saved product from PostgreSQL response
+      const savedProduct = response.data.product;
 
-      // Read the created product from backend response
-      const apiProduct = response.data?.product ?? response.data?.data;
-
-      console.log("ApiProduct", apiProduct);
-
-      if (!apiProduct) {
+      if (!savedProduct) {
         throw new Error(
-          "Product was created, but the response is missing product data.",
+          "Product was saved, but the server returned no product data.",
         );
       }
 
-      // Map backend data to your existing dashboard UI format
-      const createdProduct = {
-        id: apiProduct.id ?? apiProduct.product_id,
-        name: apiProduct.product_name ?? payload.productName,
-        sku: apiProduct.sku ?? payload.sku,
-        category: apiProduct.category ?? payload.category,
-
-        priceBDT: Number(apiProduct.price ?? payload.price),
-        stock: Number(apiProduct.stock_quantity ?? payload.stockQuantity),
-
-        sold30d: Number(apiProduct.sold_30d ?? apiProduct.sold30d ?? 0),
-
+      // 7. Map backend fields to your existing frontend structure
+      const created = {
+        id: savedProduct.id,
+        name: savedProduct.name ?? savedProduct.productName,
+        sku: savedProduct.sku,
+        category: savedProduct.category,
+        priceBDT: Number(savedProduct.priceBDT ?? savedProduct.price),
+        stock: Number(savedProduct.stock ?? savedProduct.stockQuantity),
+        sold30d: Number(savedProduct.sold30d ?? 0),
         status:
-          Number(apiProduct.stock_quantity ?? payload.stockQuantity) === 0
+          Number(savedProduct.stock ?? savedProduct.stockQuantity) === 0
             ? "Out of Stock"
-            : Number(apiProduct.stock_quantity ?? payload.stockQuantity) <= 10
+            : Number(savedProduct.stock ?? savedProduct.stockQuantity) <= 10
               ? "Low Stock"
               : "In Stock",
-
-        listingStatus:
-          (apiProduct.status ?? payload.status).toLowerCase() === "draft"
-            ? "Draft"
-            : "Active",
-
-        imageUrl: apiProduct.image_url ?? payload.imageUrl,
-        description: apiProduct.description ?? payload.description,
+        listingStatus: savedProduct.listingStatus || "Active",
+        imageUrl: savedProduct.imageUrl || "",
+        description: savedProduct.description || "",
       };
 
-      // Update UI only after successful backend creation
-      setProducts((prev) => [createdProduct, ...prev]);
+      // 8. Update UI only after successful backend response
+      setProducts((prev) => [created, ...prev]);
 
-      // Reset form
+      // 9. Reset form
       setNewProduct({
         name: "",
         sku: "",
@@ -625,107 +505,70 @@ const MerchantDashboardScreen = ({
       });
 
       setProductErrors({});
+      setProductSubmitError("");
       setNewProductImageError(false);
       setIsAddProductOpen(false);
 
-      setBannerMessage(`Product "${createdProduct.name}" added successfully.`);
+      setBannerMessage(`Product "${created.name}" added successfully.`);
     } catch (error) {
-      console.log();
+      // console.error("Create product error:", error);
 
-      console.error(
-        "Product creation failed:",
-        error.response?.data?.errors || error.message,
-      );
+      const statusCode = error.response?.status;
+      const responseData = error.response?.data;
 
-      setBannerMessage(
-        error.response?.data?.message ||
-          error.message ||
-          "Failed to create product.",
-      );
-    } finally {
-      setIsSubmittingProduct(false);
-    }
-  };
-
-  // Get all products belonging to logged-in merchant
-  const fetchMerchantProducts = async () => {
-    try {
-      setLoadingProducts(true);
-      setProductFetchError("");
-
-      const token = localStorage.getItem("token");
-
-      if (!token) {
-        throw new Error("Your session has expired. Please log in again.");
-      }
-
-      const response = await axios.get(
-        "http://localhost:3000/api/merchant/products",
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      const apiProducts = response.data?.data;
-
-      if (!Array.isArray(apiProducts)) {
-        throw new Error("Invalid products response from server.");
-      }
-
-      const formattedProducts = apiProducts.map((product) => {
-        const stock = Number(product.stock_quantity ?? 0);
-
-        const listingStatus = String(product.status ?? "active").toLowerCase();
-
-        return {
-          id: product.id,
-          merchantId: product.merchant_id,
-
-          name: product.product_name ?? "",
-          sku: product.sku ?? "",
-          category: product.category ?? "",
-
-          priceBDT: Number(product.price ?? 0),
-          stock,
-
-          imageUrl: product.image_url ?? "",
-          description: product.description ?? "",
-
-          sold30d: Number(product.sold_30d ?? 0),
-
-          status:
-            stock === 0
-              ? "Out of Stock"
-              : stock <= 10
-                ? "Low Stock"
-                : "In Stock",
-
-          listingStatus:
-            listingStatus.charAt(0).toUpperCase() + listingStatus.slice(1),
+      if (statusCode === 401) {
+        setProductSubmitError("Your session has expired. Please log in again.");
+      } else if (statusCode === 403) {
+        setProductSubmitError(
+          "Your merchant account is not authorized to add products.",
+        );
+      } else if (statusCode === 409) {
+        setProductErrors((prev) => ({
+          ...prev,
+          sku: responseData?.message || "This SKU already exists.",
+        }));
+        setProductSubmitError("Please use a different SKU.");
+      } else if (responseData?.errors?.length) {
+        const fieldMap = {
+          productName: "name",
+          imageUrl: "imageUrl",
+          sku: "sku",
+          price: "priceBDT",
+          stockQuantity: "stock",
+          description: "description",
         };
-      });
 
-      setProducts(formattedProducts);
-    } catch (error) {
-      console.error(
-        "Fetch merchant products error:",
-        error.response?.data?.message ?? error,
-      );
+        const backendErrors = {};
+        const otherMessages = [];
 
-      setProductFetchError(
-        error.response?.data?.message ??
-          error.message ??
-          "Failed to fetch merchant products.",
-      );
+        responseData.errors.forEach(({ field, message }) => {
+          const formField = fieldMap[field];
+
+          if (formField) {
+            backendErrors[formField] ??= message; // keep the first error per field
+          } else {
+            otherMessages.push(message);
+          }
+        });
+
+        setProductErrors((prev) => ({ ...prev, ...backendErrors }));
+
+        setProductSubmitError(
+          otherMessages.length
+            ? otherMessages.join(" ")
+            : "Please correct the highlighted fields.",
+        );
+      } else {
+        setProductSubmitError(
+          responseData?.message ||
+            error.message ||
+            "Unable to add product. Please try again.",
+        );
+      }
     } finally {
-      setLoadingProducts(false);
+      setIsAddingProduct(false);
     }
   };
-  useEffect(() => {
-    fetchMerchantProducts();
-  }, []);
 
   const handleRequestWithdrawal = ({ amountBDT, method, note }) => {
     const newReqId = `WDR-${Math.floor(4110 + Math.random() * 800)}`;
@@ -764,7 +607,7 @@ const MerchantDashboardScreen = ({
   };
 
   const handleSaveStoreProfile = (updatedProfile) => {
-    setStoreProfile(updatedProfile);
+    updateStoreProfile(updatedProfile);
     setBannerMessage(`Store profile "${updatedProfile.name}" saved.`);
   };
 
@@ -775,131 +618,9 @@ const MerchantDashboardScreen = ({
     setBannerMessage("Public reply published to customer review.");
   };
 
-  // Save Merchant Profile Settings
-  const handleSaveSettings = async (updatedSettings, message) => {
-    console.log(updatedSettings, message);
-
-    try {
-      const token = localStorage.getItem("token");
-
-      if (!token) {
-        throw new Error("Authentication required. Please log in again.");
-      }
-
-      const payload = {
-        ...(updatedSettings.owner_name?.trim() && {
-          owner_name: updatedSettings.owner_name.trim(),
-        }),
-        ...(updatedSettings.phone?.trim() && {
-          phone: updatedSettings.phone.trim(),
-        }),
-      };
-
-      if (Object.keys(payload).length === 0) {
-        setBannerMessage("No changes to update.");
-        return;
-      }
-
-      const response = await axios.patch(
-        "http://localhost:3000/api/merchant/profile",
-        payload,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      if (response.data.success) {
-        setSettings((prev) => ({
-          ...prev,
-          ...response.data.data,
-        }));
-
-        setBannerMessage(message || "Merchant settings saved successfully.");
-      }
-    } catch (error) {
-      console.error("Save settings error:", error);
-
-      setBannerMessage(
-        error.response?.data?.message ||
-          error.message ||
-          "Failed to save merchant settings.",
-      );
-    }
-  };
-
-  // Timezone conversion for last password change
-  const formatBDDateTime = (date) => {
-    const d = new Date(date);
-
-    const datePart = d
-      .toLocaleDateString("en-GB", {
-        timeZone: "Asia/Dhaka",
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-      })
-      .replace(/\//g, "-");
-
-    const timePart = d.toLocaleTimeString("en-US", {
-      timeZone: "Asia/Dhaka",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: true,
-    });
-
-    return `${datePart}(${timePart})`;
-  };
-  // Update Merchant Password
-  const handleSavePassword = async (passwordData) => {
-    try {
-      const token = localStorage.getItem("token");
-
-      if (!token) {
-        throw new Error("Authentication required. Please log in again.");
-      }
-
-      const response = await axios.patch(
-        "http://localhost:3000/api/merchant/profile/password",
-        {
-          currentPassword: passwordData.currentPassword,
-          newPassword: passwordData.newPassword,
-          confirmPassword: passwordData.confirmPassword,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      if (!response.data.success) {
-        throw new Error(response.data.message || "Failed to update password.");
-      }
-
-      // Update last password change timestamp
-      let passwordChangedAt = response.data.data.passwordChangedAt;
-
-      passwordChangedAt = formatBDDateTime(passwordChangedAt);
-
-      setSettings((prev) => ({
-        ...prev,
-        password_changed_at: passwordChangedAt,
-      }));
-
-      setBannerMessage("Password updated successfully.");
-
-      // Return timestamp to MerchantSettingsView
-      return {
-        passwordChangedAt,
-      };
-    } catch (error) {
-      console.error("Password update error:", error.response?.data || error);
-
-      // Preserve the original Axios error for the child component
-      throw error;
-    }
+  const handleSaveSettings = (updatedSettings, message) => {
+    setSettings(updatedSettings);
+    setBannerMessage(message || "Merchant settings saved.");
   };
 
   const handleExportCsv = () => {
@@ -1017,34 +738,66 @@ const MerchantDashboardScreen = ({
   };
 
   const sidebarItems = [
-    { id: "dashboard", label: "Dashboard", icon: "dashboard" },
+    {
+      id: "dashboard",
+      label: "Dashboard",
+      sublabel: "Store overview and metrics",
+      icon: "dashboard",
+    },
     {
       id: "products",
       label: "My Products",
+      sublabel: "Catalog, pricing and stock",
       icon: "inventory_2",
       count: products.length,
     },
     {
       id: "orders",
       label: "Orders",
+      sublabel: "Fulfillment and order status",
       icon: "receipt_long",
       count: pendingOrdersCount || undefined,
     },
-    { id: "analytics", label: "Sales & Analytics", icon: "monitoring" },
+    {
+      id: "analytics",
+      label: "Sales & Analytics",
+      sublabel: "Revenue trends and insights",
+      icon: "monitoring",
+    },
     {
       id: "earnings",
       label: "Earnings & Payments",
+      sublabel: "Available balance and payouts",
       icon: "account_balance_wallet",
     },
-    { id: "profile", label: "Store Profile", icon: "storefront" },
+    {
+      id: "profile",
+      label: "Store Profile",
+      sublabel: "Branding, logo and storefront",
+      icon: "storefront",
+    },
     {
       id: "reviews",
       label: "Reviews & Ratings",
+      sublabel: "Customer feedback and replies",
       icon: "star",
       count: unrepliedReviewsCount || undefined,
     },
-    { id: "settings", label: "Settings", icon: "settings" },
+    {
+      id: "settings",
+      label: "Settings",
+      sublabel: "Seller account and alerts",
+      icon: "settings",
+    },
   ];
+
+  const activeSidebarItem =
+    sidebarItems.find((item) => item.id === activeNav) || sidebarItems[0];
+
+  const handleMobileNavSelect = (itemId) => {
+    setActiveNav(itemId);
+    setIsMobileMenuOpen(false);
+  };
 
   const sectionMeta = {
     dashboard: { title: "Dashboard", crumb: "Dashboard" },
@@ -1068,79 +821,359 @@ const MerchantDashboardScreen = ({
       ? chartSeries[hoveredBarIndex]
       : chartSeries[chartSeries.length - 1];
 
+  if (
+    activeNav === "settings" &&
+    (!hasCreatedStore || applicationStatus !== "approved")
+  ) {
+    return (
+      <div className="w-full max-w-[1280px] mx-auto px-gutter py-space-lg space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-outline-variant/50">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-xs text-on-surface-variant mb-1">
+              <span>NexusMarket Seller</span>
+              <span aria-hidden="true">/</span>
+              <span className="truncate">
+                {merchantApplication?.ownerName ||
+                  settings.ownerName ||
+                  "Merchant Account"}
+              </span>
+              <span aria-hidden="true">/</span>
+              <span className="text-on-surface font-medium">
+                {requestedNav?.settingsTab === "account"
+                  ? "My Account"
+                  : "Account Settings"}
+              </span>
+            </div>
+            <h1 className="font-headline-lg text-2xl font-bold text-on-surface tracking-tight">
+              {requestedNav?.settingsTab === "account"
+                ? "My Account"
+                : "Account Settings"}
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveNav("dashboard")}
+              className="px-3.5 py-2 rounded-xl border border-outline-variant/60 hover:bg-surface-container-low text-xs font-medium text-on-surface transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-sm">
+                dashboard
+              </span>
+              <span>Merchant Overview</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate("create-store-profile")}
+              className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-sm">
+                add_business
+              </span>
+              <span>Create Store Profile</span>
+            </button>
+          </div>
+        </div>
+
+        {bannerMessage && (
+          <div className="px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs font-medium text-emerald-700 dark:text-emerald-300 flex items-center justify-between gap-3">
+            <span>{bannerMessage}</span>
+            <button
+              type="button"
+              onClick={() => setBannerMessage("")}
+              className="text-emerald-700 dark:text-emerald-300 hover:opacity-75 cursor-pointer"
+              aria-label="Dismiss notification"
+            >
+              <span className="material-symbols-outlined text-base">close</span>
+            </button>
+          </div>
+        )}
+
+        <MerchantSettingsView
+          settings={settings}
+          onSaveSettings={handleSaveSettings}
+          onNotify={(msg) => setBannerMessage(msg)}
+          requestedTab={requestedNav?.settingsTab}
+          requestedTabNonce={requestedNav?.nonce}
+        />
+      </div>
+    );
+  }
+
+  const publishedStoreProducts = products.filter(
+    (p) => (p.listingStatus || "Active") === "Active",
+  );
+
   return (
     <div className="w-full max-w-[1440px] mx-auto px-gutter py-space-lg">
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
-        {/* Recommended Merchant Sidebar (240px desktop) */}
-        <aside className="w-full lg:w-64 shrink-0 bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 flex flex-col gap-4">
+      <div className="flex flex-col lg:flex-row gap-5 lg:gap-6 items-start">
+        {/* Recommended Merchant Sidebar (240px desktop, compact bar on mobile) */}
+        <aside className="w-full lg:w-64 shrink-0 bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3.5 lg:gap-4">
           {/* Brand & Store Identity */}
-          <div className="pb-4 border-b border-outline-variant/40">
-            <p className="text-[11px] font-semibold text-primary tracking-tight">
-              NexusMarket Seller
-            </p>
-            <div className="flex items-center gap-3 mt-2.5">
-              <img
-                src={storeProfile.store_logo}
-                alt={`${storeProfile.store_name} logo`}
-                referrerPolicy="no-referrer"
-                onError={(e) => {
-                  e.currentTarget.style.display = "none";
-                }}
-                className="w-10 h-10 rounded-xl object-cover border border-outline-variant/40 shrink-0 bg-surface-container-low"
-              />
-              <div className="min-w-0">
-                <h2 className="text-sm font-bold text-on-surface truncate">
-                  {storeProfile.store_name}
-                </h2>
-                <p className="text-xs text-on-surface-variant truncate">
-                  {store.tier}
-                </p>
+          <div className="pb-3 lg:pb-4 border-b border-outline-variant/40">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold text-primary tracking-tight">
+                NexusMarket Seller
+              </p>
+              <div className="lg:hidden flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsPublicStoreOpen(true)}
+                  className="min-h-[36px] px-3 py-1.5 rounded-lg border border-outline-variant/70 hover:border-primary text-[11px] font-medium text-on-surface hover:text-primary transition-colors inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-xs">
+                    open_in_new
+                  </span>
+                  <span>Store</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => (onLogout ? onLogout() : onNavigate("signin"))}
+                  className="min-h-[36px] px-3 py-1.5 rounded-lg border border-outline-variant/60 hover:border-error text-[11px] font-medium text-error hover:bg-error/5 transition-colors inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-xs">
+                    logout
+                  </span>
+                  <span>Logout</span>
+                </button>
               </div>
             </div>
-            <div className="mt-3 flex items-center gap-2 text-xs text-on-surface-variant tabular-nums">
+
+            <div className="flex items-center justify-between gap-3 mt-2 lg:mt-2.5">
+              <div className="flex items-center gap-3 min-w-0">
+                {storeProfile.logoUrl ? (
+                  <img
+                    src={storeProfile.logoUrl}
+                    alt={`${storeProfile.name} logo`}
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
+                    className="w-10 h-10 rounded-xl object-cover border border-outline-variant/40 shrink-0 bg-surface-container-low"
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center font-bold text-xs shrink-0">
+                    {storeProfile.name.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <h2 className="text-sm font-bold text-on-surface truncate">
+                    {storeProfile.name}
+                  </h2>
+                  <p className="text-xs text-on-surface-variant truncate">
+                    {store.tier}
+                  </p>
+                </div>
+              </div>
+
+              <div className="lg:hidden text-right shrink-0">
+                <span className="block text-[10px] text-on-surface-variant">
+                  Balance
+                </span>
+                <span className="text-xs font-bold font-mono tabular-nums text-on-surface">
+                  {formatPrice(earnings.availableBalanceBDT)}
+                </span>
+              </div>
+            </div>
+
+            <div className="hidden lg:flex mt-3 items-center gap-2 text-xs text-on-surface-variant tabular-nums">
               <span>Rating {store.rating}/5</span>
               <span aria-hidden="true">·</span>
               <span>{store.fulfillmentRate} on-time</span>
             </div>
+            <button
+              type="button"
+              onClick={() => setIsPublicStoreOpen(true)}
+              className="hidden lg:flex mt-3 w-full py-1.5 px-3 rounded-xl border border-outline-variant/70 hover:border-primary text-xs font-medium text-on-surface hover:text-primary transition-colors items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-sm">
+                open_in_new
+              </span>
+              <span>View Public Store Page</span>
+            </button>
           </div>
 
-          {/* 8 Recommended Sidebar Navigation Items */}
-          <nav
-            className="flex lg:flex-col gap-1 overflow-x-auto no-scrollbar"
-            aria-label="NexusMarket Seller Navigation"
-          >
-            {sidebarItems.map((item) => {
-              const isActive = activeNav === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveNav(item.id)}
-                  className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    isActive
-                      ? "bg-primary/10 text-primary font-semibold"
-                      : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low"
+          {/* Seller Navigation (Mobile native vertical menu + Desktop sidebar) */}
+          <div className="space-y-2.5">
+            <div className="px-1 lg:px-2 flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold text-on-surface-variant">
+                Store Navigation
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+                aria-expanded={isMobileMenuOpen}
+                aria-controls="mobile-merchant-nav-list"
+                className="lg:hidden inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:text-primary-container transition-colors py-1 px-1.5 rounded-lg cursor-pointer"
+              >
+                <span>{isMobileMenuOpen ? "Hide menu" : "All sections"}</span>
+                <span
+                  className={`material-symbols-outlined text-sm transition-transform duration-200 ${
+                    isMobileMenuOpen ? "rotate-180" : ""
                   }`}
                 >
-                  <span className="flex items-center gap-2.5">
-                    <span className="material-symbols-outlined text-base">
-                      {item.icon}
-                    </span>
-                    <span>{item.label}</span>
-                  </span>
-                  {item.count !== undefined && (
-                    <span className="font-mono text-[11px] tabular-nums text-outline">
-                      {item.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+                  expand_more
+                </span>
+              </button>
+            </div>
 
-          {/* Payout Quick Snapshot & Logout */}
-          <div className="pt-4 border-t border-outline-variant/40 flex flex-col gap-2">
-            <div className="hidden lg:block pb-2">
+            {/* Mobile Native Vertical Navigation (< lg) — Zero horizontal scroll */}
+            <div className="lg:hidden space-y-2">
+              {!isMobileMenuOpen && (
+                <button
+                  type="button"
+                  onClick={() => setIsMobileMenuOpen(true)}
+                  aria-expanded={false}
+                  aria-controls="mobile-merchant-nav-list"
+                  className="w-full min-h-[52px] px-3 py-2.5 rounded-xl bg-surface-container-low/80 hover:bg-surface-container-low border border-outline-variant/50 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-3 min-w-0 flex-1">
+                    <span className="w-9 h-9 rounded-lg bg-primary text-on-primary flex items-center justify-center shrink-0">
+                      <span className="material-symbols-outlined text-[18px]">
+                        {activeSidebarItem.icon}
+                      </span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-bold text-on-surface truncate">
+                        {activeSidebarItem.label}
+                      </span>
+                      <span className="block text-[11px] text-on-surface-variant truncate mt-0.5">
+                        {activeSidebarItem.sublabel}
+                      </span>
+                    </span>
+                  </span>
+
+                  <span className="flex items-center gap-2 shrink-0">
+                    {activeSidebarItem.count !== undefined && (
+                      <span className="font-mono text-xs font-bold tabular-nums text-primary">
+                        {activeSidebarItem.count}
+                      </span>
+                    )}
+                    <span className="material-symbols-outlined text-lg text-on-surface-variant">
+                      expand_more
+                    </span>
+                  </span>
+                </button>
+              )}
+
+              {isMobileMenuOpen && (
+                <nav
+                  id="mobile-merchant-nav-list"
+                  aria-label="Mobile NexusMarket Seller Navigation"
+                  className="rounded-xl border border-outline-variant/50 bg-surface-container-low/40 divide-y divide-outline-variant/40 overflow-hidden"
+                >
+                  {sidebarItems.map((item) => {
+                    const isActive = activeNav === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleMobileNavSelect(item.id)}
+                        aria-current={isActive ? "page" : undefined}
+                        className={`w-full min-h-[50px] px-3 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                          isActive
+                            ? "bg-primary/10 text-primary"
+                            : "hover:bg-surface-container-low active:bg-surface-container-low/80 text-on-surface"
+                        }`}
+                      >
+                        <span className="flex items-center gap-3 min-w-0 flex-1">
+                          <span
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                              isActive
+                                ? "bg-primary text-on-primary"
+                                : "bg-surface-container-lowest border border-outline-variant/50 text-on-surface-variant"
+                            }`}
+                          >
+                            <span className="material-symbols-outlined text-[18px]">
+                              {item.icon}
+                            </span>
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span
+                              className={`block text-xs leading-snug truncate ${
+                                isActive
+                                  ? "font-bold text-primary"
+                                  : "font-semibold text-on-surface"
+                              }`}
+                            >
+                              {item.label}
+                            </span>
+                            <span className="block text-[11px] text-on-surface-variant truncate">
+                              {item.sublabel}
+                            </span>
+                          </span>
+                        </span>
+
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          {item.count !== undefined && (
+                            <span
+                              className={`font-mono text-xs tabular-nums ${
+                                isActive
+                                  ? "text-primary font-bold"
+                                  : "text-on-surface-variant font-semibold"
+                              }`}
+                            >
+                              {item.count}
+                            </span>
+                          )}
+                          <span
+                            className={`material-symbols-outlined text-base ${
+                              isActive ? "text-primary" : "text-outline"
+                            }`}
+                          >
+                            chevron_right
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </nav>
+              )}
+            </div>
+
+            {/* Desktop Sidebar Navigation (lg+) */}
+            <nav
+              className="hidden lg:flex lg:flex-col gap-1"
+              aria-label="NexusMarket Seller Navigation"
+            >
+              {sidebarItems.map((item) => {
+                const isActive = activeNav === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveNav(item.id)}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      isActive
+                        ? "bg-primary/10 text-primary font-semibold"
+                        : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <span className="material-symbols-outlined text-base">
+                        {item.icon}
+                      </span>
+                      <span>{item.label}</span>
+                    </span>
+                    {item.count !== undefined && (
+                      <span
+                        className={`font-mono text-[11px] tabular-nums ${
+                          isActive ? "text-primary font-bold" : "text-outline"
+                        }`}
+                      >
+                        {item.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* Payout Quick Snapshot & Logout (Desktop sidebar) */}
+          <div className="hidden lg:flex pt-4 border-t border-outline-variant/40 flex-col gap-2">
+            <div className="pb-2">
               <span className="text-xs text-on-surface-variant">
                 Available Balance
               </span>
@@ -1154,7 +1187,7 @@ const MerchantDashboardScreen = ({
 
             <button
               type="button"
-              onClick={() => onNavigate("signin")}
+              onClick={() => (onLogout ? onLogout() : onNavigate("signin"))}
               className="w-full py-2.5 px-3 rounded-xl border border-outline-variant/60 hover:border-error text-xs font-medium text-error hover:bg-error/5 transition-colors flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
             >
               <span className="material-symbols-outlined text-base">
@@ -1170,20 +1203,21 @@ const MerchantDashboardScreen = ({
           {/* Top Bar Contract: Breadcrumb on left, primary actions on right */}
           <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-outline-variant/50">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-xs text-on-surface-variant mb-1">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-on-surface-variant mb-1">
                 <span>NexusMarket Seller</span>
                 <span aria-hidden="true">/</span>
-                <span>{storeProfile.store_name}</span>
+                <span className="truncate">{storeProfile.name}</span>
                 <span aria-hidden="true">/</span>
                 <span className="text-on-surface font-medium">
                   {sectionMeta[activeNav]?.crumb}
                 </span>
               </div>
-              <h1 className="font-headline-lg text-2xl font-bold text-on-surface tracking-tight">
+              <h1 className="font-headline-lg text-xl sm:text-2xl font-bold text-on-surface tracking-tight">
                 {sectionMeta[activeNav]?.title}
               </h1>
             </div>
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
+
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
               {activeNav === "dashboard" && (
                 <div className="flex items-center gap-1 p-1 bg-surface-container-low border border-outline-variant/50 rounded-xl">
                   {["7d", "30d", "12m"].map((key) => (
@@ -1263,20 +1297,20 @@ const MerchantDashboardScreen = ({
             <>
               <section
                 aria-label="Key store performance metrics"
-                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
+                className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4"
               >
-                <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 flex flex-col justify-between gap-3">
-                  <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                    <span className="font-medium">Total Revenue</span>
-                    <span className="material-symbols-outlined text-lg text-primary">
+                <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-2.5 sm:gap-3">
+                  <div className="flex items-center justify-between gap-1 text-xs text-on-surface-variant">
+                    <span className="font-medium truncate">Total Revenue</span>
+                    <span className="material-symbols-outlined text-lg text-primary shrink-0">
                       payments
                     </span>
                   </div>
-                  <div>
-                    <p className="font-price-display text-2xl font-bold text-on-surface font-mono tabular-nums tracking-tight">
+                  <div className="min-w-0">
+                    <p className="font-price-display text-lg sm:text-2xl font-bold text-on-surface font-mono tabular-nums tracking-tight truncate">
                       {formatPrice(baseKpis.totalRevenueBDT)}
                     </p>
-                    <div className="mt-1.5 flex items-center gap-1.5 text-xs tabular-nums">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs tabular-nums">
                       <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
                         <span className="material-symbols-outlined text-sm">
                           trending_up
@@ -1291,18 +1325,18 @@ const MerchantDashboardScreen = ({
                   </div>
                 </div>
 
-                <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 flex flex-col justify-between gap-3">
-                  <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                    <span className="font-medium">Total Sales</span>
-                    <span className="material-symbols-outlined text-lg text-secondary">
+                <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-2.5 sm:gap-3">
+                  <div className="flex items-center justify-between gap-1 text-xs text-on-surface-variant">
+                    <span className="font-medium truncate">Total Sales</span>
+                    <span className="material-symbols-outlined text-lg text-secondary shrink-0">
                       sell
                     </span>
                   </div>
-                  <div>
-                    <p className="font-price-display text-2xl font-bold text-on-surface font-mono tabular-nums tracking-tight">
+                  <div className="min-w-0">
+                    <p className="font-price-display text-lg sm:text-2xl font-bold text-on-surface font-mono tabular-nums tracking-tight truncate">
                       {baseKpis.totalSales.toLocaleString()} units
                     </p>
-                    <div className="mt-1.5 flex items-center gap-1.5 text-xs tabular-nums">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs tabular-nums">
                       <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
                         <span className="material-symbols-outlined text-sm">
                           trending_up
@@ -1317,18 +1351,18 @@ const MerchantDashboardScreen = ({
                   </div>
                 </div>
 
-                <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 flex flex-col justify-between gap-3">
-                  <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                    <span className="font-medium">Total Orders</span>
-                    <span className="material-symbols-outlined text-lg text-primary">
+                <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-2.5 sm:gap-3">
+                  <div className="flex items-center justify-between gap-1 text-xs text-on-surface-variant">
+                    <span className="font-medium truncate">Total Orders</span>
+                    <span className="material-symbols-outlined text-lg text-primary shrink-0">
                       shopping_bag
                     </span>
                   </div>
-                  <div>
-                    <p className="font-price-display text-2xl font-bold text-on-surface font-mono tabular-nums tracking-tight">
+                  <div className="min-w-0">
+                    <p className="font-price-display text-lg sm:text-2xl font-bold text-on-surface font-mono tabular-nums tracking-tight truncate">
                       {baseKpis.totalOrders.toLocaleString()}
                     </p>
-                    <div className="mt-1.5 flex items-center gap-1.5 text-xs tabular-nums">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs tabular-nums">
                       <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
                         <span className="material-symbols-outlined text-sm">
                           trending_up
@@ -1343,23 +1377,23 @@ const MerchantDashboardScreen = ({
                   </div>
                 </div>
 
-                <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 flex flex-col justify-between gap-3">
-                  <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                    <span className="font-medium">Total Products</span>
-                    <span className="material-symbols-outlined text-lg text-on-surface-variant">
+                <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-2.5 sm:gap-3">
+                  <div className="flex items-center justify-between gap-1 text-xs text-on-surface-variant">
+                    <span className="font-medium truncate">Total Products</span>
+                    <span className="material-symbols-outlined text-lg text-on-surface-variant shrink-0">
                       inventory_2
                     </span>
                   </div>
-                  <div>
-                    <p className="font-price-display text-2xl font-bold text-on-surface font-mono tabular-nums tracking-tight">
+                  <div className="min-w-0">
+                    <p className="font-price-display text-lg sm:text-2xl font-bold text-on-surface font-mono tabular-nums tracking-tight truncate">
                       {currentTotalProducts} SKUs
                     </p>
-                    <div className="mt-1.5 flex items-center gap-1.5 text-xs tabular-nums">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs tabular-nums">
                       <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400">
                         <span className="material-symbols-outlined text-sm">
                           warning
                         </span>
-                        {lowStockCount} low stock
+                        {lowStockCount} low
                       </span>
                       <span className="text-outline">·</span>
                       <span className="text-error font-medium">
@@ -1375,7 +1409,7 @@ const MerchantDashboardScreen = ({
                 aria-label="Sales analytics"
                 className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch"
               >
-                <div className="xl:col-span-8 bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 flex flex-col justify-between gap-5">
+                <div className="xl:col-span-8 bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <h2 className="text-base font-bold text-on-surface">
@@ -1421,8 +1455,8 @@ const MerchantDashboardScreen = ({
                   </div>
 
                   <div className="w-full pt-2">
-                    <div className="flex items-stretch gap-3 h-56">
-                      <div className="flex flex-col justify-between text-[11px] font-mono tabular-nums text-outline py-1 text-right w-14 shrink-0">
+                    <div className="flex items-stretch gap-2 sm:gap-3">
+                      <div className="flex flex-col justify-between text-[11px] font-mono tabular-nums text-outline py-1 pb-6 text-right w-12 sm:w-14 shrink-0 h-56">
                         <span>
                           {chartMetric === "revenue"
                             ? formatCompactCurrency(maxChartValue)
@@ -1438,67 +1472,79 @@ const MerchantDashboardScreen = ({
                         <span>0</span>
                       </div>
 
-                      <div className="flex-1 relative flex items-end justify-between gap-2 sm:gap-3 border-b border-l border-outline-variant/50 px-2 sm:px-4 pt-4">
-                        <div className="absolute inset-x-0 top-4 border-t border-dashed border-outline-variant/40 pointer-events-none" />
-                        <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-outline-variant/40 pointer-events-none" />
+                      <div className="flex-1 min-w-0 overflow-x-auto no-scrollbar">
+                        <div
+                          className={
+                            chartSeries.length > 8
+                              ? "min-w-[440px] sm:min-w-0"
+                              : "w-full"
+                          }
+                        >
+                          <div className="h-52 relative flex items-end justify-between gap-2 sm:gap-3 border-b border-l border-outline-variant/50 px-2 sm:px-4 pt-4">
+                            <div className="absolute inset-x-0 top-4 border-t border-dashed border-outline-variant/40 pointer-events-none" />
+                            <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-outline-variant/40 pointer-events-none" />
 
-                        {chartSeries.map((point, index) => {
-                          const rawVal =
-                            chartMetric === "revenue"
-                              ? point.revenueBDT
-                              : point.orders;
-                          const heightPct = Math.max(
-                            8,
-                            Math.round((rawVal / maxChartValue) * 100),
-                          );
-                          const isHovered = hoveredBarIndex === index;
+                            {chartSeries.map((point, index) => {
+                              const rawVal =
+                                chartMetric === "revenue"
+                                  ? point.revenueBDT
+                                  : point.orders;
+                              const heightPct = Math.max(
+                                8,
+                                Math.round((rawVal / maxChartValue) * 100),
+                              );
+                              const isHovered = hoveredBarIndex === index;
 
-                          return (
-                            <button
-                              key={point.label}
-                              type="button"
-                              onMouseEnter={() => setHoveredBarIndex(index)}
-                              onMouseLeave={() => setHoveredBarIndex(null)}
-                              onFocus={() => setHoveredBarIndex(index)}
-                              onBlur={() => setHoveredBarIndex(null)}
-                              aria-label={`${point.label}: ${formatPrice(point.revenueBDT)}, ${point.orders} orders`}
-                              className="flex-1 h-full flex flex-col items-center justify-end group focus:outline-none cursor-pointer relative z-10"
-                            >
-                              <div
-                                style={{ height: `${heightPct}%` }}
-                                className={`w-full max-w-[38px] rounded-t-md transition-all duration-200 ${
-                                  isHovered
-                                    ? "bg-primary"
-                                    : "bg-primary/75 group-hover:bg-primary"
+                              return (
+                                <button
+                                  key={point.label}
+                                  type="button"
+                                  onClick={() =>
+                                    setHoveredBarIndex((prev) =>
+                                      prev === index ? null : index,
+                                    )
+                                  }
+                                  onMouseEnter={() => setHoveredBarIndex(index)}
+                                  onMouseLeave={() => setHoveredBarIndex(null)}
+                                  onFocus={() => setHoveredBarIndex(index)}
+                                  onBlur={() => setHoveredBarIndex(null)}
+                                  aria-label={`${point.label}: ${formatPrice(point.revenueBDT)}, ${point.orders} orders`}
+                                  className="flex-1 h-full flex flex-col items-center justify-end group focus:outline-none cursor-pointer relative z-10"
+                                >
+                                  <div
+                                    style={{ height: `${heightPct}%` }}
+                                    className={`w-full max-w-[38px] rounded-t-md transition-all duration-200 ${
+                                      isHovered
+                                        ? "bg-primary"
+                                        : "bg-primary/75 group-hover:bg-primary"
+                                    }`}
+                                  />
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 sm:gap-3 px-2 sm:px-4 mt-2">
+                            {chartSeries.map((point, index) => (
+                              <span
+                                key={point.label}
+                                className={`flex-1 text-center text-[11px] font-mono tabular-nums truncate ${
+                                  hoveredBarIndex === index
+                                    ? "text-on-surface font-semibold"
+                                    : "text-on-surface-variant"
                                 }`}
-                              />
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 mt-2">
-                      <div className="w-14 shrink-0" />
-                      <div className="flex-1 flex items-center justify-between gap-2 sm:gap-3 px-2 sm:px-4">
-                        {chartSeries.map((point, index) => (
-                          <span
-                            key={point.label}
-                            className={`flex-1 text-center text-[11px] font-mono tabular-nums truncate ${
-                              hoveredBarIndex === index
-                                ? "text-on-surface font-semibold"
-                                : "text-on-surface-variant"
-                            }`}
-                          >
-                            {point.label}
-                          </span>
-                        ))}
+                              >
+                                {point.label}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                <div className="xl:col-span-4 bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 flex flex-col justify-between gap-4">
+                <div className="xl:col-span-4 bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
                   <div>
                     <h2 className="text-base font-bold text-on-surface">
                       Revenue by Category
@@ -1544,7 +1590,7 @@ const MerchantDashboardScreen = ({
                 aria-label="Recent orders"
                 className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl overflow-hidden"
               >
-                <div className="p-5 border-b border-outline-variant/50 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="p-4 sm:p-5 border-b border-outline-variant/50 flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div>
                     <h2 className="text-base font-bold text-on-surface">
                       Recent Orders
@@ -1569,7 +1615,11 @@ const MerchantDashboardScreen = ({
                       />
                     </div>
 
-                    <div className="flex items-center gap-1 p-1 bg-surface-container-low border border-outline-variant/50 rounded-xl overflow-x-auto no-scrollbar">
+                    <div
+                      role="group"
+                      aria-label="Filter recent orders by status"
+                      className="grid grid-cols-3 sm:flex sm:items-center gap-1 p-1 bg-surface-container-low border border-outline-variant/50 rounded-xl w-full sm:w-auto"
+                    >
                       {[
                         "All",
                         "Pending",
@@ -1582,7 +1632,7 @@ const MerchantDashboardScreen = ({
                           key={status}
                           type="button"
                           onClick={() => setOrderStatusFilter(status)}
-                          className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          className={`min-h-[36px] sm:min-h-0 px-2 sm:px-2.5 py-1.5 sm:py-1 text-[11px] sm:text-xs font-medium rounded-lg transition-colors whitespace-nowrap flex items-center justify-center cursor-pointer ${
                             orderStatusFilter === status
                               ? "bg-surface-container-lowest text-on-surface shadow-xs font-semibold"
                               : "text-on-surface-variant hover:text-on-surface"
@@ -1619,78 +1669,43 @@ const MerchantDashboardScreen = ({
                     </button>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="border-b border-outline-variant/50 bg-surface-container-low/50 text-[11px] font-semibold text-on-surface-variant">
-                          <th className="py-3 px-4 whitespace-nowrap">
-                            Order ID
-                          </th>
-                          <th className="py-3 px-4 whitespace-nowrap">
-                            Customer
-                          </th>
-                          <th className="py-3 px-4 whitespace-nowrap">
-                            Product & SKU
-                          </th>
-                          <th className="py-3 px-4 text-right whitespace-nowrap">
-                            Qty
-                          </th>
-                          <th className="py-3 px-4 text-right whitespace-nowrap">
-                            Amount
-                          </th>
-                          <th className="py-3 px-4 whitespace-nowrap">Date</th>
-                          <th className="py-3 px-4 whitespace-nowrap">
-                            Status
-                          </th>
-                          <th className="py-3 px-4 text-right whitespace-nowrap">
-                            Update
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-outline-variant/40 text-xs">
-                        {filteredOrders.map((order) => (
-                          <tr
-                            key={order.id}
-                            className="h-11 hover:bg-surface-container-low/60 transition-colors"
-                          >
-                            <td className="py-2.5 px-4 font-mono tabular-nums font-semibold text-on-surface whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedOrder(order)}
-                                className="hover:text-primary hover:underline cursor-pointer"
-                              >
-                                {order.id}
-                              </button>
-                            </td>
-                            <td className="py-2.5 px-4 whitespace-nowrap">
-                              <div className="font-medium text-on-surface">
-                                {order.customer}
-                              </div>
-                              <div className="text-[11px] text-on-surface-variant">
+                  <>
+                    {/* Mobile Recent Orders Cards */}
+                    <div className="md:hidden divide-y divide-outline-variant/40 text-xs">
+                      {filteredOrders.map((order) => (
+                        <article key={order.id} className="p-4 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedOrder(order)}
+                              className="font-mono font-bold text-on-surface hover:text-primary hover:underline cursor-pointer"
+                            >
+                              {order.id}
+                            </button>
+                            {renderStatusLabel(order.status)}
+                          </div>
+
+                          <div className="min-w-0">
+                            <p className="font-semibold text-on-surface truncate">
+                              {order.customer} ·{" "}
+                              <span className="font-normal text-on-surface-variant">
                                 {order.destination}
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-4 max-w-[240px]">
-                              <div className="text-on-surface truncate">
-                                {order.product}
-                              </div>
-                              <div className="text-[11px] font-mono text-outline">
-                                {order.sku} · {order.paymentMethod}
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-4 text-right font-mono tabular-nums text-on-surface">
-                              {order.itemsCount}
-                            </td>
-                            <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-on-surface whitespace-nowrap">
+                              </span>
+                            </p>
+                            <p className="text-on-surface-variant truncate mt-0.5">
+                              {order.product}
+                            </p>
+                            <p className="text-[11px] font-mono text-outline mt-0.5">
+                              {order.sku} × {order.itemsCount} ·{" "}
+                              {order.paymentMethod} · {order.date}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <span className="font-mono tabular-nums font-bold text-sm text-on-surface">
                               {formatPrice(order.amountBDT)}
-                            </td>
-                            <td className="py-2.5 px-4 font-mono tabular-nums text-on-surface-variant whitespace-nowrap">
-                              {order.date}
-                            </td>
-                            <td className="py-2.5 px-4 whitespace-nowrap">
-                              {renderStatusLabel(order.status)}
-                            </td>
-                            <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                            </span>
+                            <div className="flex items-center gap-2">
                               <select
                                 aria-label={`Update status for ${order.id}`}
                                 value={order.status}
@@ -1700,7 +1715,7 @@ const MerchantDashboardScreen = ({
                                     e.target.value,
                                   )
                                 }
-                                className="h-8 px-2 bg-surface-container-low border border-outline-variant/60 rounded-lg text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                                className="h-9 px-2.5 bg-surface-container-low border border-outline-variant/60 rounded-lg text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                               >
                                 <option value="Pending">Pending</option>
                                 <option value="Processing">Processing</option>
@@ -1709,12 +1724,119 @@ const MerchantDashboardScreen = ({
                                 <option value="Disputed">Disputed</option>
                                 <option value="Cancelled">Cancelled</option>
                               </select>
-                            </td>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedOrder(order)}
+                                className="h-9 px-3 rounded-lg border border-outline-variant/60 hover:border-primary text-xs font-medium text-on-surface hover:text-primary cursor-pointer"
+                              >
+                                Inspect
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+
+                    {/* Desktop Recent Orders Table */}
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-outline-variant/50 bg-surface-container-low/50 text-[11px] font-semibold text-on-surface-variant">
+                            <th className="py-3 px-4 whitespace-nowrap">
+                              Order ID
+                            </th>
+                            <th className="py-3 px-4 whitespace-nowrap">
+                              Customer
+                            </th>
+                            <th className="py-3 px-4 whitespace-nowrap">
+                              Product & SKU
+                            </th>
+                            <th className="py-3 px-4 text-right whitespace-nowrap">
+                              Qty
+                            </th>
+                            <th className="py-3 px-4 text-right whitespace-nowrap">
+                              Amount
+                            </th>
+                            <th className="py-3 px-4 whitespace-nowrap">
+                              Date
+                            </th>
+                            <th className="py-3 px-4 whitespace-nowrap">
+                              Status
+                            </th>
+                            <th className="py-3 px-4 text-right whitespace-nowrap">
+                              Update
+                            </th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody className="divide-y divide-outline-variant/40 text-xs">
+                          {filteredOrders.map((order) => (
+                            <tr
+                              key={order.id}
+                              className="h-11 hover:bg-surface-container-low/60 transition-colors"
+                            >
+                              <td className="py-2.5 px-4 font-mono tabular-nums font-semibold text-on-surface whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedOrder(order)}
+                                  className="hover:text-primary hover:underline cursor-pointer"
+                                >
+                                  {order.id}
+                                </button>
+                              </td>
+                              <td className="py-2.5 px-4 whitespace-nowrap">
+                                <div className="font-medium text-on-surface">
+                                  {order.customer}
+                                </div>
+                                <div className="text-[11px] text-on-surface-variant">
+                                  {order.destination}
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-4 max-w-[240px]">
+                                <div className="text-on-surface truncate">
+                                  {order.product}
+                                </div>
+                                <div className="text-[11px] font-mono text-outline">
+                                  {order.sku} · {order.paymentMethod}
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-4 text-right font-mono tabular-nums text-on-surface">
+                                {order.itemsCount}
+                              </td>
+                              <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-on-surface whitespace-nowrap">
+                                {formatPrice(order.amountBDT)}
+                              </td>
+                              <td className="py-2.5 px-4 font-mono tabular-nums text-on-surface-variant whitespace-nowrap">
+                                {order.date}
+                              </td>
+                              <td className="py-2.5 px-4 whitespace-nowrap">
+                                {renderStatusLabel(order.status)}
+                              </td>
+                              <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                                <select
+                                  aria-label={`Update status for ${order.id}`}
+                                  value={order.status}
+                                  onChange={(e) =>
+                                    handleOrderStatusChange(
+                                      order.id,
+                                      e.target.value,
+                                    )
+                                  }
+                                  className="h-8 px-2 bg-surface-container-low border border-outline-variant/60 rounded-lg text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                                >
+                                  <option value="Pending">Pending</option>
+                                  <option value="Processing">Processing</option>
+                                  <option value="Shipped">Shipped</option>
+                                  <option value="Delivered">Delivered</option>
+                                  <option value="Disputed">Disputed</option>
+                                  <option value="Cancelled">Cancelled</option>
+                                </select>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </section>
             </>
@@ -1722,51 +1844,20 @@ const MerchantDashboardScreen = ({
 
           {/* 2. MY PRODUCTS */}
           {activeNav === "products" && (
-            <>
-              {loadingProducts ? (
-                <div className="py-16 text-center">
-                  <p className="text-sm font-medium text-on-surface">
-                    Loading your products...
-                  </p>
-                  <p className="text-xs text-on-surface-variant mt-1">
-                    Please wait while we retrieve your catalog.
-                  </p>
-                </div>
-              ) : productFetchError ? (
-                <div className="py-12 px-6 text-center bg-surface-container-lowest border border-outline-variant/60 rounded-2xl">
-                  <p className="text-sm font-semibold text-error">
-                    Unable to load products
-                  </p>
-
-                  <p className="text-xs text-on-surface-variant mt-2">
-                    {productFetchError}
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={fetchMerchantProducts}
-                    className="mt-4 px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold"
-                  >
-                    Try Again
-                  </button>
-                </div>
-              ) : (
-                <MerchantProductsView
-                  products={products}
-                  onOpenAddModal={handleOpenAddProductModal}
-                  onEditProduct={handleEditProduct}
-                  onDeleteProduct={handleDeleteProduct}
-                  onAdjustStock={handleAdjustStock}
-                  onToggleListingStatus={handleToggleListingStatus}
-                  formatPrice={formatPrice}
-                  renderStatusLabel={renderStatusLabel}
-                  productErrors={productErrors}
-                  productSubmitError={productSubmitError}
-                  onClearProductError={clearProductFieldError}
-                  onResetProductErrors={resetProductErrors}
-                />
-              )}
-            </>
+            <MerchantProductsView
+              products={products}
+              onOpenAddModal={handleOpenAddProductModal}
+              onEditProduct={handleEditProduct}
+              onDeleteProduct={handleDeleteProduct}
+              onAdjustStock={handleAdjustStock}
+              onToggleListingStatus={handleToggleListingStatus}
+              formatPrice={formatPrice}
+              renderStatusLabel={renderStatusLabel}
+              productErrors={productErrors}
+              productSubmitError={productSubmitError}
+              onClearProductError={clearProductFieldError}
+              onResetProductErrors={resetProductErrors}
+            />
           )}
 
           {/* 3. ORDERS */}
@@ -1807,9 +1898,11 @@ const MerchantDashboardScreen = ({
           {activeNav === "profile" && (
             <MerchantStoreProfileView
               profile={storeProfile}
-              sampleProfile={storeProfileTemplateData}
+              sampleProfile={MERCHANT_DASHBOARD_DATA.storeProfile}
               mode="update"
+              application={merchantApplication}
               onSaveProfile={handleSaveStoreProfile}
+              onOpenPublicStore={() => setIsPublicStoreOpen(true)}
             />
           )}
 
@@ -1818,6 +1911,7 @@ const MerchantDashboardScreen = ({
             <MerchantReviewsView
               reviews={reviews}
               onSaveReply={handleSaveReviewReply}
+              storeName={storeProfile.name}
             />
           )}
 
@@ -1826,8 +1920,9 @@ const MerchantDashboardScreen = ({
             <MerchantSettingsView
               settings={settings}
               onSaveSettings={handleSaveSettings}
-              onSavePassword={handleSavePassword}
-              // onNotify={(msg) => setBannerMessage(msg)}
+              onNotify={(msg) => setBannerMessage(msg)}
+              requestedTab={requestedNav?.settingsTab}
+              requestedTabNonce={requestedNav?.nonce}
             />
           )}
         </main>
@@ -1840,7 +1935,7 @@ const MerchantDashboardScreen = ({
           onClick={() => setSelectedOrder(null)}
         >
           <div
-            className="w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 shadow-xl space-y-4"
+            className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-surface-container-lowest border border-outline-variant rounded-2xl p-4 sm:p-6 shadow-xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 pb-3 border-b border-outline-variant/40">
@@ -1901,7 +1996,7 @@ const MerchantDashboardScreen = ({
               </div>
             </div>
 
-            <div className="pt-2 flex items-center justify-end gap-2">
+            <div className="pt-2 flex flex-wrap items-center justify-end gap-2">
               {selectedOrder.status === "Pending" && (
                 <button
                   type="button"
@@ -1945,7 +2040,7 @@ const MerchantDashboardScreen = ({
             noValidate
             onSubmit={handleAddProduct}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 shadow-xl space-y-4 text-xs"
+            className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-surface-container-lowest border border-outline-variant rounded-2xl p-4 sm:p-6 shadow-xl space-y-4 text-xs"
           >
             <div className="flex items-center justify-between pb-3 border-b border-outline-variant/40">
               <div>
@@ -2062,7 +2157,7 @@ const MerchantDashboardScreen = ({
                     }`}
                   />
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <label className="px-3 py-1.5 rounded-xl border border-outline-variant/70 hover:border-primary bg-surface-container-low text-on-surface hover:text-primary font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors">
                       <span className="material-symbols-outlined text-sm">
                         upload
@@ -2103,7 +2198,7 @@ const MerchantDashboardScreen = ({
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-medium text-on-surface mb-1">
                   SKU Code <span className="text-error">*</span>
@@ -2152,7 +2247,7 @@ const MerchantDashboardScreen = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 items-start">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
               <div>
                 <label className="block font-medium text-on-surface mb-1">
                   Price (BDT) <span className="text-error">*</span>
@@ -2285,7 +2380,7 @@ const MerchantDashboardScreen = ({
               </div>
             )}
 
-            <div className="pt-2 border-t border-outline-variant/40 flex items-center justify-end gap-2">
+            <div className="pt-2 border-t border-outline-variant/40 flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={handleCloseAddProductModal}
@@ -2295,13 +2390,214 @@ const MerchantDashboardScreen = ({
               </button>
               <button
                 type="submit"
-                disabled={isSubmittingProduct}
-                className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={isAddingProduct}
+                className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-container
+    text-on-primary font-semibold cursor-pointer inline-flex items-center
+    gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                {isSubmittingProduct ? "Saving Product..." : "Save Product"}
+                {isAddingProduct ? (
+                  <>
+                    <span className="material-symbols-outlined text-sm animate-spin">
+                      progress_activity
+                    </span>
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined text-sm">
+                      check
+                    </span>
+                    <span>Save Product</span>
+                  </>
+                )}
               </button>
             </div>
           </form>
+        </div>
+      )}
+      {/* Public Store Page Preview Modal */}
+      {isPublicStoreOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+          onClick={() => setIsPublicStoreOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${storeProfile.name} public store preview`}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto overflow-x-hidden bg-surface-container-lowest border border-outline-variant rounded-2xl shadow-2xl text-xs"
+          >
+            {/* Store Cover Banner */}
+            <div className="relative h-36 sm:h-48 bg-surface-container-low overflow-hidden rounded-t-2xl">
+              {storeProfile.bannerUrl ? (
+                <img
+                  src={storeProfile.bannerUrl}
+                  alt={`${storeProfile.name} banner`}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 flex items-center justify-center text-white/80 font-semibold text-base">
+                  {storeProfile.name}
+                </div>
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-black/25 pointer-events-none" />
+              <button
+                type="button"
+                onClick={() => setIsPublicStoreOpen(false)}
+                className="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-xs text-white flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="Close public store preview"
+              >
+                <span className="material-symbols-outlined text-lg">close</span>
+              </button>
+            </div>
+
+            {/* Store Profile Header & Published Catalog */}
+            <div className="px-4 sm:px-6 pt-3 sm:pt-4 pb-5 sm:pb-6 space-y-5">
+              {/* Avatar overlapping banner cleanly on left; action button cleanly below banner on right */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 -mt-11 sm:-mt-14 relative z-10 rounded-2xl border-4 border-surface-container-lowest bg-surface-container-lowest overflow-hidden shrink-0 shadow-md flex items-center justify-center">
+                  {storeProfile.logoUrl ? (
+                    <img
+                      src={storeProfile.logoUrl}
+                      alt={`${storeProfile.name} logo`}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="font-bold text-base sm:text-lg text-primary">
+                      {storeProfile.name.slice(0, 2).toUpperCase()}
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPublicStoreOpen(false);
+                    setActiveNav("profile");
+                  }}
+                  className="min-h-[38px] px-3.5 py-2 rounded-xl border border-outline-variant/70 hover:border-primary bg-surface-container-lowest text-xs font-semibold text-on-surface hover:text-primary transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0"
+                >
+                  <span className="material-symbols-outlined text-sm">
+                    edit
+                  </span>
+                  <span>Edit Store Profile</span>
+                </button>
+              </div>
+
+              {/* Store Identity & Metadata cleanly on card surface */}
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <h3 className="font-headline-lg text-lg sm:text-xl font-bold text-on-surface tracking-tight">
+                    {storeProfile.name}
+                  </h3>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
+                    <span className="material-symbols-outlined text-[15px]">
+                      verified
+                    </span>
+                    <span>Verified Store</span>
+                  </span>
+                </div>
+                <p className="text-xs text-on-surface-variant leading-relaxed">
+                  <span>{storeProfile.handle}</span>
+                  <span aria-hidden="true" className="mx-1.5 text-outline">
+                    ·
+                  </span>
+                  <span>{storeProfile.city}</span>
+                  <span aria-hidden="true" className="mx-1.5 text-outline">
+                    ·
+                  </span>
+                  <span>{storeProfile.supportHours}</span>
+                </p>
+              </div>
+
+              {(storeProfile.tagline || storeProfile.description) && (
+                <div className="space-y-1.5">
+                  {storeProfile.tagline && (
+                    <p className="text-xs sm:text-[13px] font-semibold text-on-surface">
+                      {storeProfile.tagline}
+                    </p>
+                  )}
+                  {storeProfile.description && (
+                    <p className="text-xs text-on-surface-variant leading-relaxed">
+                      {storeProfile.description}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="pt-4 border-t border-outline-variant/40 space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-bold text-on-surface tabular-nums">
+                    Published Storefront Products (
+                    {publishedStoreProducts.length})
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsPublicStoreOpen(false);
+                      setActiveNav("products");
+                    }}
+                    className="py-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    Manage Products
+                  </button>
+                </div>
+
+                {publishedStoreProducts.length === 0 ? (
+                  <div className="py-8 px-4 rounded-xl border border-outline-variant/50 bg-surface-container-low/50 text-center space-y-2">
+                    <p className="font-semibold text-on-surface">
+                      No published products on your public store page yet
+                    </p>
+                    <p className="text-on-surface-variant">
+                      Add products and set their listing status to Active in
+                      Product Management.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {publishedStoreProducts.map((prod) => (
+                      <div
+                        key={prod.id}
+                        className="p-3 rounded-xl border border-outline-variant/60 bg-surface-container-low/40 flex items-center gap-3 min-w-0"
+                      >
+                        <div className="w-12 h-12 rounded-lg border border-outline-variant/50 bg-surface-container-low overflow-hidden shrink-0 flex items-center justify-center">
+                          {prod.imageUrl ? (
+                            <img
+                              src={prod.imageUrl}
+                              alt={prod.name}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="material-symbols-outlined text-lg text-outline">
+                              inventory_2
+                            </span>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-on-surface truncate">
+                            {prod.name}
+                          </p>
+                          <p className="text-[11px] text-on-surface-variant truncate">
+                            {prod.category} ·{" "}
+                            {prod.stock > 0
+                              ? `${prod.stock} in stock`
+                              : "Out of stock"}
+                          </p>
+                        </div>
+                        <span className="font-mono tabular-nums font-bold text-on-surface shrink-0">
+                          {formatPrice(prod.priceBDT)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -4,7 +4,6 @@ import MainLayout from "../layouts/MainLayout";
 import Home from "../pages/public/Home";
 import Login from "../pages/auth/Login";
 
-// import MerchantDashboardScreen from "../merchant/MerchantDashboardScreen";
 import MerchantApplicationStatus from "../merchant/MerchantApplicationStatus";
 import { MerchantNoStoreView } from "../pages/merchant/MerchantNoStoreView";
 import { MerchantCreateStoreProfile } from "../pages/merchant/MerchantCreateStoreProfile";
@@ -12,6 +11,8 @@ import MerchantRegistration from "../pages/auth/MerchantRegistration";
 
 import { merchantNoStoreLoader } from "../merchant/loader/merchantNoStoreLoader";
 import merchantCreateStoreLoader from "../merchant/loader/merchantCreateStoreLoader";
+import MerchantDashboardScreen from "../merchant/MerchantDashboardScreen";
+import { merchantDashboardLoader } from "../merchant/loader/merchantDashboardLoader";
 // import { merchantDashboardLoader } from "../merchant/loader/merchantDashboardLoader";
 
 // import HelloBangladesh from "../../code";
@@ -48,7 +49,7 @@ const router = createBrowserRouter([
       },
       {
         path: "/merchant/dashboard",
-        element: <MerchantDashboardScreen />,
+        element: <MerchantDashboardScreen/>,
         loader: merchantDashboardLoader,
       },
     ],
