@@ -4,11 +4,13 @@ import { authenticateToken } from "../middleware/authenticateToken.js";
 import {
   getMerchantProfile,
   getMerchantStore,
+  postMerchantStore,
   resubmitMerchantApplicationController,
 } from "../controllers/merchant.application.controller.js";
 import { merchantDocumentUpload } from "../middleware/merchantUpload.middleware.js";
 import { validateMerchantResubmission } from "../validators/merchantResubmitValidator.js";
 import { validate } from "../middleware/validate.middleware.js";
+import { storeValidation } from "../validators/storeProfileValidator.js";
 
 const router = Router();
 
@@ -28,7 +30,7 @@ router.patch(
 );
 
 // Create Store Profile
-// router.put("/store/profile", storeValidation, validate, postMerchantStore);
+router.post("/store/profile", storeValidation, validate, postMerchantStore);
 
 // Get Single Merchant Store
 router.get("/store/profile", getMerchantStore);

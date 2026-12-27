@@ -244,9 +244,9 @@ CREATE TABLE merchant_stores (
 
     -- Store Handle Validation
     CONSTRAINT chk_store_handle
-        CHECK (
-            store_handle ~ '^[a-z0-9]+(-[a-z0-9]+)*$'
-        )
+CHECK (
+    store_handle ~ '^@[a-z0-9]+(_[a-z0-9]+)*$'
+)
 );
 
 CREATE INDEX idx_merchant_stores_merchant_id

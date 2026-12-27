@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import {
   createMerchantApplication,
   createMerchantApplicationResubmissionModel,
+  createMerchantStore,
   createMerchantUser,
   findMerchantApplicationByUserId,
   findRejectedMerchantApplicationModel,
@@ -496,10 +497,10 @@ export const postMerchantStore = async (req, res) => {
 
     // Normalize request data
     const storeProfileData = {
-      storeBanner: req.body.storeBanner?.trim() || "",
-      storeLogo: req.body.storeLogo?.trim() || "",
-      storeName: req.body.storeName?.trim() || "",
-      handle: req.body.handle?.trim() || req.body.handle?.toLowerCase() || "",
+      storeBanner: req.body.bannerUrl?.trim() || "",
+      storeLogo: req.body.logoUrl?.trim() || "",
+      storeName: req.body.name?.trim() || "",
+      handle: req.body.handle?.trim().toLowerCase() || "",
       tagline: req.body.tagline?.trim() || "",
       description: req.body.description?.trim() || "",
       email: req.body.email?.trim().toLowerCase() || "",
@@ -512,7 +513,9 @@ export const postMerchantStore = async (req, res) => {
     };
 
     //  Check whether merchant already has a store
-    const existingStore = await findMerchantStore(merchantId);
+    const existingStore = await hasMerchantStore(merchantId);
+
+    // console.log(existingStore)
 
     if (existingStore) {
       return res.status(409).json({

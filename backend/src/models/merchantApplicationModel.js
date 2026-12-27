@@ -301,81 +301,7 @@ export const createMerchantApplicationResubmissionModel = async (
   return result.rows[0];
 };
 
-// // Create merchant store
-// export const createMerchantStore = async (merchantId, storeProfileData) => {
-//   const {
-//     storeBanner,
-//     storeLogo,
-//     storeName,
-//     handle,
-//     tagline,
-//     description,
-//     email,
-//     phone,
-//     supportHours,
-//     address,
-//     city,
-//     postalCode,
-//   } = storeProfileData;
-
-//   const query = `
-//   INSERT INTO merchant_stores (
-//       merchant_id,
-//       store_banner,
-//       store_logo,
-//       store_name,
-//       store_handle,
-//       tagline,
-//       description,
-//       contact_email,
-//       contact_phone,
-//       support_hours,
-//       address,
-//       city,
-//       postal_code
-//     )
-//     VALUES (
-//       $1, $2, $3, $4, $5, $6,
-//       $7, $8, $9, $10, $11, $12, $13
-//     )
-//     RETURNING *;
-//   `;
-
-//   const values = [
-//     merchantId,
-//     storeBanner,
-//     storeLogo,
-//     storeName,
-//     handle,
-//     tagline || null,
-//     description || null,
-//     email,
-//     phone,
-//     supportHours || null,
-//     address,
-//     city,
-//     postalCode,
-//   ];
-
-//   const result = await pool.query(query, values);
-
-//   return result.rows[0] || null;
-// };
-
-// // Find Single Merchant Store
-// export const findMerchantStore = async (merchantId) => {
-//   const query = `
-//     SELECT *
-//     FROM merchant_stores
-//     WHERE merchant_id = $1;
-//   `;
-
-//   const result = await pool.query(query, [merchantId]);
-
-//   return result.rows[0] || null;
-// };
-
-// Get Merchant Store (Merchant)
+// Get Merchant Store (Merchant) - Find Merchant Store
 export const hasMerchantStore = async (merchantId) => {
   const query = `
     SELECT *
@@ -386,6 +312,67 @@ export const hasMerchantStore = async (merchantId) => {
   const result = await pool.query(query, [merchantId]);
 
   return result.rows[0] || null;
+};
+
+// Create Merchant Store Model (Merchant Store)
+export const createMerchantStore = async (merchantId, storeProfileData) => {
+  const {
+    storeBanner,
+    storeLogo,
+    storeName,
+    handle,
+    tagline,
+    description,
+    email,
+    phone,
+    supportHours,
+    address,
+    city,
+    postalCode,
+  } = storeProfileData;
+
+  const query = `
+    INSERT INTO merchant_stores (
+      merchant_id,
+      store_name,
+      store_handle,
+      tagline,
+      description,
+      logo_url,
+      banner_url,
+      contact_email,
+      contact_phone,
+      support_hours,
+      address,
+      city,
+      postal_code
+    )
+    VALUES (
+      $1, $2, $3, $4, $5, $6, $7,
+      $8, $9, $10, $11, $12, $13
+    )
+    RETURNING *;
+  `;
+
+  const values = [
+    merchantId,
+    storeName,
+    handle,
+    tagline,
+    description,
+    storeLogo,
+    storeBanner,
+    email,
+    phone,
+    supportHours,
+    address,
+    city,
+    postalCode,
+  ];
+
+  const { rows } = await pool.query(query, values);
+
+  return rows[0];
 };
 
 // // Updated user model
