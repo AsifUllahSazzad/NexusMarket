@@ -10,22 +10,26 @@ const merchantDashboardLoader = async () => {
       });
     }
 
-    const response = await axios.get(
-      "http://localhost:3000/api/merchant/products",
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+    const config = {
+      headers: {
+        Authorization: `Bearer ${token}`,
       },
-    );
+    };
 
-    // console.log(response.data)
+    const [productsResponse, storeResponse] = await Promise.all([
+      axios.get("http://localhost:3000/api/merchant/products", config),
+
+      axios.get("http://localhost:3000/api/merchant/store/profile", config),
+    ]);
+
+    // console.log(storeResponse.data.hasStore)
 
     return {
-      products: response.data.products || [],
+      products: productsResponse.data.products || [],
+      storeProfile: storeResponse.data.hasStore || null,
     };
   } catch (error) {
-    console.error("Failed to load merchant products:", error);
+    console.error("Failed to load merchant dashboard:", error);
 
     if (error.response?.status === 401) {
       throw new Response("Your session has expired. Please log in again.", {
@@ -34,7 +38,7 @@ const merchantDashboardLoader = async () => {
     }
 
     throw new Response(
-      error.response?.data?.message || "Failed to load merchant products.",
+      error.response?.data?.message || "Failed to load merchant dashboard.",
       {
         status: error.response?.status || 500,
       },

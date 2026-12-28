@@ -566,7 +566,7 @@ export const MerchantCreateStoreProfile = () => {
     // Phone number
     console.log(phoneDigits);
     if (!phoneDigits) {
-      nextErrors.phone = "Contact Phone is required.";
+      nextErrors.phone = "Contact phone number is required.";
     } else if (phoneDigits === "1711904820") {
       nextErrors.phone =
         "This is a sample number. Please enter your own contact number.";

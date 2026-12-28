@@ -12,11 +12,8 @@ export const MerchantProductsView = ({
   productErrors = {},
   productSubmitError = "",
   onClearProductError = () => {},
-  onResetProductErrors = () => {}
+  onResetProductErrors = () => {},
 }) => {
-
-
-
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [editingProduct, setEditingProduct] = useState(null);
@@ -41,9 +38,13 @@ export const MerchantProductsView = ({
     });
   }, [products, search, statusFilter]);
 
-  const activeCount = products.filter((p) => p.listingStatus === "Active").length;
+  const activeCount = products.filter(
+    (p) => p.listingStatus === "Active",
+  ).length;
   const draftCount = products.filter((p) => p.listingStatus === "Draft").length;
-  const lowStockCount = products.filter((p) => p.stock > 0 && p.stock <= 10).length;
+  const lowStockCount = products.filter(
+    (p) => p.stock > 0 && p.stock <= 10,
+  ).length;
 
   const updateEditField = (field, value) => {
     setEditingProduct((prev) => (prev ? { ...prev, [field]: value } : prev));
@@ -67,7 +68,9 @@ export const MerchantProductsView = ({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        setEditingProduct((prev) => (prev ? { ...prev, imageUrl: reader.result } : prev));
+        setEditingProduct((prev) =>
+          prev ? { ...prev, imageUrl: reader.result } : prev,
+        );
         setEditImageError(false);
         onClearProductError("imageUrl");
       }
@@ -83,7 +86,7 @@ export const MerchantProductsView = ({
     try {
       const ok = await onEditProduct({
         ...editingProduct,
-        imageBroken: editImageError
+        imageBroken: editImageError,
       });
       if (ok !== false) {
         setBrokenImageIds((prev) => {
@@ -105,12 +108,16 @@ export const MerchantProductsView = ({
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-2">
           <div>
-            <p className="text-xs text-on-surface-variant">Total Catalog SKUs</p>
+            <p className="text-xs text-on-surface-variant">
+              Total Catalog SKUs
+            </p>
             <p className="text-xl font-bold text-on-surface font-mono tabular-nums mt-1">
               {products.length}
             </p>
           </div>
-          <span className="material-symbols-outlined text-xl text-primary shrink-0">inventory_2</span>
+          <span className="material-symbols-outlined text-xl text-primary shrink-0">
+            inventory_2
+          </span>
         </div>
 
         <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-2">
@@ -120,7 +127,9 @@ export const MerchantProductsView = ({
               {activeCount} / {draftCount}
             </p>
           </div>
-          <span className="material-symbols-outlined text-xl text-secondary shrink-0">storefront</span>
+          <span className="material-symbols-outlined text-xl text-secondary shrink-0">
+            storefront
+          </span>
         </div>
 
         <div className="col-span-2 sm:col-span-1 bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-2">
@@ -161,20 +170,22 @@ export const MerchantProductsView = ({
             </div>
 
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-1 p-1 bg-surface-container-low border border-outline-variant/50 rounded-xl w-full sm:w-auto">
-              {["All", "Active", "Draft", "Low Stock", "Out of Stock"].map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setStatusFilter(st)}
-                  className={`flex-1 sm:flex-initial min-h-[36px] sm:min-h-0 px-2.5 py-1.5 sm:py-1 text-[11px] sm:text-xs font-medium rounded-lg transition-colors whitespace-nowrap flex items-center justify-center cursor-pointer ${
-                    statusFilter === st
-                      ? "bg-surface-container-lowest text-on-surface shadow-xs font-semibold"
-                      : "text-on-surface-variant hover:text-on-surface"
-                  }`}
-                >
-                  {st}
-                </button>
-              ))}
+              {["All", "Active", "Draft", "Low Stock", "Out of Stock"].map(
+                (st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    className={`flex-1 sm:flex-initial min-h-[36px] sm:min-h-0 px-2.5 py-1.5 sm:py-1 text-[11px] sm:text-xs font-medium rounded-lg transition-colors whitespace-nowrap flex items-center justify-center cursor-pointer ${
+                      statusFilter === st
+                        ? "bg-surface-container-lowest text-on-surface shadow-xs font-semibold"
+                        : "text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ),
+              )}
             </div>
 
             <button
@@ -190,10 +201,16 @@ export const MerchantProductsView = ({
 
         {products.length === 0 ? (
           <div className="py-12 px-6 text-center flex flex-col items-center gap-2">
-            <span className="material-symbols-outlined text-3xl text-outline">inventory_2</span>
-            <p className="text-sm font-semibold text-on-surface">No products in your store yet</p>
+            <span className="material-symbols-outlined text-3xl text-outline">
+              inventory_2
+            </span>
+            <p className="text-sm font-semibold text-on-surface">
+              No products in your store yet
+            </p>
             <p className="text-xs text-on-surface-variant max-w-sm">
-              Your store profile is ready. Add your first product to start managing stock, editing listings, and publishing to your public store page.
+              Your store profile is ready. Add your first product to start
+              managing stock, editing listings, and publishing to your public
+              store page.
             </p>
             <button
               type="button"
@@ -206,8 +223,12 @@ export const MerchantProductsView = ({
           </div>
         ) : filteredProducts.length === 0 ? (
           <div className="py-12 px-6 text-center flex flex-col items-center gap-2">
-            <span className="material-symbols-outlined text-3xl text-outline">inventory_2</span>
-            <p className="text-sm font-semibold text-on-surface">No products match this filter</p>
+            <span className="material-symbols-outlined text-3xl text-outline">
+              inventory_2
+            </span>
+            <p className="text-sm font-semibold text-on-surface">
+              No products match this filter
+            </p>
             <p className="text-xs text-on-surface-variant">
               Clear your search query or add a new SKU to your store catalog.
             </p>
@@ -236,7 +257,10 @@ export const MerchantProductsView = ({
                           alt={prod.name}
                           referrerPolicy="no-referrer"
                           onError={() =>
-                            setBrokenImageIds((prev) => ({ ...prev, [prod.id]: true }))
+                            setBrokenImageIds((prev) => ({
+                              ...prev,
+                              [prod.id]: true,
+                            }))
                           }
                           className="w-full h-full object-cover"
                         />
@@ -262,7 +286,9 @@ export const MerchantProductsView = ({
                         <span aria-hidden="true">·</span>
                         <span>{prod.sold30d} sold</span>
                       </div>
-                      <div className="mt-1.5">{renderStatusLabel(prod.status)}</div>
+                      <div className="mt-1.5">
+                        {renderStatusLabel(prod.status)}
+                      </div>
                     </div>
                   </div>
 
@@ -293,7 +319,9 @@ export const MerchantProductsView = ({
                       <select
                         aria-label={`Product status for ${prod.name}`}
                         value={prod.listingStatus || "Active"}
-                        onChange={(e) => onToggleListingStatus(prod.id, e.target.value)}
+                        onChange={(e) =>
+                          onToggleListingStatus(prod.id, e.target.value)
+                        }
                         className="h-9 px-2.5 bg-surface-container-low border border-outline-variant/60 rounded-lg text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                       >
                         <option value="Active">Active</option>
@@ -334,11 +362,21 @@ export const MerchantProductsView = ({
                   <tr className="border-b border-outline-variant/50 bg-surface-container-low/50 text-[11px] font-semibold text-on-surface-variant">
                     <th className="py-3 px-4 whitespace-nowrap">Product</th>
                     <th className="py-3 px-4 whitespace-nowrap">SKU</th>
-                    <th className="py-3 px-4 text-right whitespace-nowrap">Price</th>
-                    <th className="py-3 px-4 whitespace-nowrap">Stock Availability</th>
-                    <th className="py-3 px-4 text-center whitespace-nowrap">Manage Stock</th>
-                    <th className="py-3 px-4 whitespace-nowrap">Listing Status</th>
-                    <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
+                    <th className="py-3 px-4 text-right whitespace-nowrap">
+                      Price
+                    </th>
+                    <th className="py-3 px-4 whitespace-nowrap">
+                      Stock Availability
+                    </th>
+                    <th className="py-3 px-4 text-center whitespace-nowrap">
+                      Manage Stock
+                    </th>
+                    <th className="py-3 px-4 whitespace-nowrap">
+                      Listing Status
+                    </th>
+                    <th className="py-3 px-4 text-right whitespace-nowrap">
+                      Actions
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-outline-variant/40 text-xs">
@@ -356,7 +394,10 @@ export const MerchantProductsView = ({
                                 alt={prod.name}
                                 referrerPolicy="no-referrer"
                                 onError={() =>
-                                  setBrokenImageIds((prev) => ({ ...prev, [prod.id]: true }))
+                                  setBrokenImageIds((prev) => ({
+                                    ...prev,
+                                    [prod.id]: true,
+                                  }))
                                 }
                                 className="w-full h-full object-cover"
                               />
@@ -367,7 +408,9 @@ export const MerchantProductsView = ({
                             )}
                           </div>
                           <div className="min-w-0">
-                            <div className="font-medium text-on-surface truncate">{prod.name}</div>
+                            <div className="font-medium text-on-surface truncate">
+                              {prod.name}
+                            </div>
                             <div className="text-[11px] text-on-surface-variant truncate">
                               {prod.category} · {prod.sold30d} sold (30d)
                             </div>
@@ -410,7 +453,9 @@ export const MerchantProductsView = ({
                         <select
                           aria-label={`Product status for ${prod.name}`}
                           value={prod.listingStatus || "Active"}
-                          onChange={(e) => onToggleListingStatus(prod.id, e.target.value)}
+                          onChange={(e) =>
+                            onToggleListingStatus(prod.id, e.target.value)
+                          }
                           className="h-8 px-2 bg-surface-container-low border border-outline-variant/60 rounded-lg text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                         >
                           <option value="Active">Active</option>
@@ -463,7 +508,9 @@ export const MerchantProductsView = ({
           >
             <div className="flex items-center justify-between pb-3 border-b border-outline-variant/40">
               <div>
-                <h3 className="text-base font-bold text-on-surface">Edit Product</h3>
+                <h3 className="text-base font-bold text-on-surface">
+                  Edit Product
+                </h3>
                 <p className="text-[11px] text-on-surface-variant mt-0.5">
                   Update product details, pricing, stock, and media
                 </p>
@@ -494,8 +541,13 @@ export const MerchantProductsView = ({
                 }`}
               />
               {productErrors.name && (
-                <p role="alert" className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-error">
-                  <span className="material-symbols-outlined text-[14px] shrink-0">error</span>
+                <p
+                  role="alert"
+                  className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-error"
+                >
+                  <span className="material-symbols-outlined text-[14px] shrink-0">
+                    error
+                  </span>
                   <span>{productErrors.name}</span>
                 </p>
               )}
@@ -568,7 +620,9 @@ export const MerchantProductsView = ({
 
                   <div className="flex flex-wrap items-center gap-2">
                     <label className="px-3 py-1.5 rounded-xl border border-outline-variant/70 hover:border-primary bg-surface-container-low text-on-surface hover:text-primary font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors">
-                      <span className="material-symbols-outlined text-sm">upload</span>
+                      <span className="material-symbols-outlined text-sm">
+                        upload
+                      </span>
                       <span>Upload Picture</span>
                       <input
                         type="file"
@@ -579,7 +633,9 @@ export const MerchantProductsView = ({
                     </label>
                     <span
                       className={`text-[11px] truncate ${
-                        editImageError ? "text-error font-medium" : "text-on-surface-variant"
+                        editImageError
+                          ? "text-error font-medium"
+                          : "text-on-surface-variant"
                       }`}
                     >
                       {editImageError
@@ -591,8 +647,13 @@ export const MerchantProductsView = ({
               </div>
 
               {productErrors.imageUrl && (
-                <p role="alert" className="mt-1 flex items-center gap-1 text-[11px] font-medium text-error">
-                  <span className="material-symbols-outlined text-[14px] shrink-0">error</span>
+                <p
+                  role="alert"
+                  className="mt-1 flex items-center gap-1 text-[11px] font-medium text-error"
+                >
+                  <span className="material-symbols-outlined text-[14px] shrink-0">
+                    error
+                  </span>
                   <span>{productErrors.imageUrl}</span>
                 </p>
               )}
@@ -615,24 +676,40 @@ export const MerchantProductsView = ({
                   }`}
                 />
                 {productErrors.sku && (
-                  <p role="alert" className="mt-1.5 flex items-start gap-1 text-[11px] font-medium text-error leading-snug">
-                    <span className="material-symbols-outlined text-[14px] shrink-0 mt-px">error</span>
+                  <p
+                    role="alert"
+                    className="mt-1.5 flex items-start gap-1 text-[11px] font-medium text-error leading-snug"
+                  >
+                    <span className="material-symbols-outlined text-[14px] shrink-0 mt-px">
+                      error
+                    </span>
                     <span>{productErrors.sku}</span>
                   </p>
                 )}
               </div>
               <div>
-                <label className="block font-medium text-on-surface mb-1">Category</label>
+                <label className="block font-medium text-on-surface mb-1">
+                  Category
+                </label>
                 <select
                   value={editingProduct.category}
                   onChange={(e) => updateEditField("category", e.target.value)}
                   className="w-full h-10 px-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                 >
+                  <option>Shoes & Footwear</option>
+                  <option>Smart Wearables</option>
+                  <option>Home & Living</option>
+                  <option>Bags & Luggage</option>
+                  <option>Beauty & Personal Care</option>
+                  <option>Women's Fashion</option>
+                  <option>Men's Fashion</option>
+                  <option>Computing & Laptops</option>
+                  <option>Electronics</option>
                   <option>Audio Tech</option>
-                  <option>Computing</option>
+                  <option>Toys & Games</option>
                   <option>Accessories</option>
-                  <option>Protection</option>
-                  <option>Smart Wear</option>
+                  <option>Automotive Accessories</option>
+                  <option>Books & Stationery</option>
                 </select>
               </div>
             </div>
@@ -654,8 +731,13 @@ export const MerchantProductsView = ({
                   }`}
                 />
                 {productErrors.priceBDT && (
-                  <p role="alert" className="mt-1.5 flex items-start gap-1 text-[11px] font-medium text-error leading-snug">
-                    <span className="material-symbols-outlined text-[14px] shrink-0 mt-px">error</span>
+                  <p
+                    role="alert"
+                    className="mt-1.5 flex items-start gap-1 text-[11px] font-medium text-error leading-snug"
+                  >
+                    <span className="material-symbols-outlined text-[14px] shrink-0 mt-px">
+                      error
+                    </span>
                     <span>{productErrors.priceBDT}</span>
                   </p>
                 )}
@@ -676,17 +758,26 @@ export const MerchantProductsView = ({
                   }`}
                 />
                 {productErrors.stock && (
-                  <p role="alert" className="mt-1.5 flex items-start gap-1 text-[11px] font-medium text-error leading-snug">
-                    <span className="material-symbols-outlined text-[14px] shrink-0 mt-px">error</span>
+                  <p
+                    role="alert"
+                    className="mt-1.5 flex items-start gap-1 text-[11px] font-medium text-error leading-snug"
+                  >
+                    <span className="material-symbols-outlined text-[14px] shrink-0 mt-px">
+                      error
+                    </span>
                     <span>{productErrors.stock}</span>
                   </p>
                 )}
               </div>
               <div>
-                <label className="block font-medium text-on-surface mb-1">Status</label>
+                <label className="block font-medium text-on-surface mb-1">
+                  Status
+                </label>
                 <select
                   value={editingProduct.listingStatus || "Active"}
-                  onChange={(e) => updateEditField("listingStatus", e.target.value)}
+                  onChange={(e) =>
+                    updateEditField("listingStatus", e.target.value)
+                  }
                   className="w-full h-10 px-2 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                 >
                   <option value="Active">Active</option>
@@ -717,8 +808,13 @@ export const MerchantProductsView = ({
                 }`}
               />
               {productErrors.description && (
-                <p role="alert" className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-error">
-                  <span className="material-symbols-outlined text-[14px] shrink-0">error</span>
+                <p
+                  role="alert"
+                  className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-error"
+                >
+                  <span className="material-symbols-outlined text-[14px] shrink-0">
+                    error
+                  </span>
                   <span>{productErrors.description}</span>
                 </p>
               )}
@@ -733,8 +829,12 @@ export const MerchantProductsView = ({
                   error
                 </span>
                 <div className="min-w-0">
-                  <p className="font-semibold text-xs">Unable to update product</p>
-                  <p className="text-[11px] mt-0.5 leading-snug">{productSubmitError}</p>
+                  <p className="font-semibold text-xs">
+                    Unable to update product
+                  </p>
+                  <p className="text-[11px] mt-0.5 leading-snug">
+                    {productSubmitError}
+                  </p>
                 </div>
               </div>
             )}
@@ -771,11 +871,20 @@ export const MerchantProductsView = ({
             className="w-full max-w-sm bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 shadow-xl space-y-4 text-xs"
           >
             <div className="flex items-center gap-2.5 text-error">
-              <span className="material-symbols-outlined text-xl">delete_forever</span>
-              <h3 className="text-base font-bold text-on-surface">Delete Product</h3>
+              <span className="material-symbols-outlined text-xl">
+                delete_forever
+              </span>
+              <h3 className="text-base font-bold text-on-surface">
+                Delete Product
+              </h3>
             </div>
             <p className="text-on-surface-variant leading-relaxed">
-              Remove <span className="font-semibold text-on-surface">{deletingProduct.name}</span> ({deletingProduct.sku}) from your merchant catalog? This action cannot be undone.
+              Remove{" "}
+              <span className="font-semibold text-on-surface">
+                {deletingProduct.name}
+              </span>{" "}
+              ({deletingProduct.sku}) from your merchant catalog? This action
+              cannot be undone.
             </p>
             <div className="flex items-center justify-end gap-2 pt-2">
               <button

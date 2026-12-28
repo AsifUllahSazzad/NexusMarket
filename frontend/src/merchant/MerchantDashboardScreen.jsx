@@ -20,7 +20,6 @@ const MerchantDashboardScreen = ({
   hasCreatedStore = true,
   storeProfile: externalStoreProfile,
   onStoreProfileChange,
-  onProductsChange,
   orders: externalOrders,
   onOrdersChange,
   reviews: externalReviews,
@@ -37,7 +36,12 @@ const MerchantDashboardScreen = ({
   } = MERCHANT_DASHBOARD_DATA;
 
   // Load Data
-  const { products: loadedProducts = [] } = useLoaderData();
+  const {
+    products: loadedProducts = [],
+    storeProfile: loadedStoreProfile = null,
+  } = useLoaderData();
+
+  // console.log(loadedStoreProfile)
 
   const getStockStatus = (stock) => {
     const quantity = Number(stock);
@@ -60,9 +64,44 @@ const MerchantDashboardScreen = ({
     loadedProducts.map(normalizeProduct),
   );
 
+  const normalizeStoreProfile = (profile = {}) => {
+    return {
+      id: profile.id ?? null,
+
+      name: profile.store_name ?? profile.name ?? "",
+      handle: profile.store_handle ?? profile.handle ?? "",
+
+      tagline: profile.tagline ?? "",
+      description: profile.description ?? "",
+
+      logoUrl: profile.logo_url ?? profile.logoUrl ?? "",
+      bannerUrl: profile.banner_url ?? profile.bannerUrl ?? "",
+
+      contactEmail: profile.contact_email ?? profile.contactEmail ?? "",
+      contactPhone: profile.contact_phone ?? profile.contactPhone ?? "",
+
+      supportHours: profile.support_hours ?? profile.supportHours ?? "",
+
+      address: profile.address ?? "",
+      city: profile.city ?? "",
+
+      postalCode: profile.postal_code ?? profile.postalCode ?? "",
+    };
+  };
+
+  const [storeProfile, setStoreProfile] = useState(() =>
+    normalizeStoreProfile(loadedStoreProfile),
+  );
+
   useEffect(() => {
     setProducts(loadedProducts.map(normalizeProduct));
-  }, [loadedProducts]);
+    setStoreProfile(normalizeStoreProfile(loadedStoreProfile));
+  }, [loadedProducts, loadedStoreProfile]);
+
+  const updateStoreProfile = (nextProfile) => {
+    setStoreProfile(nextProfile);
+    onStoreProfileChange?.(nextProfile);
+  };
 
   const [activeNav, setActiveNav] = useState("dashboard");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(true);
@@ -120,14 +159,6 @@ const MerchantDashboardScreen = ({
   });
 
   const [earnings, setEarnings] = useState(MERCHANT_DASHBOARD_DATA.earnings);
-  const [internalStoreProfile, setInternalStoreProfile] = useState(
-    MERCHANT_DASHBOARD_DATA.storeProfile,
-  );
-  const storeProfile = externalStoreProfile ?? internalStoreProfile;
-  const updateStoreProfile = (nextProfile) => {
-    setInternalStoreProfile(nextProfile);
-    onStoreProfileChange?.(nextProfile);
-  };
   const [internalReviews, setInternalReviews] = useState(
     MERCHANT_DASHBOARD_DATA.reviews,
   );
@@ -451,11 +482,40 @@ const MerchantDashboardScreen = ({
     }
   };
 
-  const handleDeleteProduct = (productId) => {
-    const target = products.find((p) => p.id === productId);
-    setProducts((prev) => prev.filter((p) => p.id !== productId));
-    if (target) {
-      setBannerMessage(`Removed "${target.name}" from catalog.`);
+  // Delete Product
+  const handleDeleteProduct = async (productId) => {
+    try {
+      const token = localStorage.getItem("token");
+
+      if (!token) {
+        setBannerMessage("Your session has expired. Please log in again.");
+        return;
+      }
+
+      const response = await axios.delete(
+        `http://localhost:3000/api/merchant/products/${productId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      if (response.data.success) {
+        setProducts((prev) =>
+          prev.filter((p) => String(p.id) !== String(productId)),
+        );
+
+        setBannerMessage(
+          `Removed "${response.data.product.name}" from catalog.`,
+        );
+      }
+    } catch (error) {
+      console.error("Delete product error:", error);
+
+      setBannerMessage(
+        error.response?.data?.message || "Failed to delete product.",
+      );
     }
   };
 
@@ -816,9 +876,42 @@ const MerchantDashboardScreen = ({
     );
   };
 
-  const handleSaveStoreProfile = (updatedProfile) => {
-    updateStoreProfile(updatedProfile);
-    setBannerMessage(`Store profile "${updatedProfile.name}" saved.`);
+  // Update Store Profile
+  const handleSaveStoreProfile = async (updatedProfile) => {
+    try {
+      const token = localStorage.getItem("token");
+
+      if (!token) {
+        throw new Error("Your session has expired. Please log in again.");
+      }
+
+      console.log("Updated Data:", updatedProfile);
+
+      const response = await axios.put(
+        "http://localhost:3000/api/merchant/store/profile",
+        updatedProfile,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        },
+      );
+
+      // Update frontend state after successful backend response
+      updateStoreProfile(response.data.store);
+
+      setBannerMessage(`Store profile "${response.data.store.name}" saved.`);
+
+      return response.data;
+    } catch (error) {
+      console.error(
+        "Store Profile Update Error:",
+        error.response?.data || error.message,
+      );
+
+      throw error;
+    }
   };
 
   const handleSaveReviewReply = (reviewId, replyText) => {
@@ -2448,11 +2541,20 @@ const MerchantDashboardScreen = ({
                   }
                   className="w-full h-10 px-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                 >
+                  <option>Shoes & Footwear</option>
+                  <option>Smart Wearables</option>
+                  <option>Home & Living</option>
+                  <option>Bags & Luggage</option>
+                  <option>Beauty & Personal Care</option>
+                  <option>Women's Fashion</option>
+                  <option>Men's Fashion</option>
+                  <option>Computing & Laptops</option>
+                  <option>Electronics</option>
                   <option>Audio Tech</option>
-                  <option>Computing</option>
+                  <option>Toys & Games</option>
                   <option>Accessories</option>
-                  <option>Protection</option>
-                  <option>Smart Wear</option>
+                  <option>Automotive Accessories</option>
+                  <option>Books & Stationery</option>
                 </select>
               </div>
             </div>
