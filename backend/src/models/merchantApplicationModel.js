@@ -331,8 +331,7 @@ export const createMerchantStore = async (merchantId, storeProfileData) => {
     postalCode,
   } = storeProfileData;
 
-
-  console.log("Before")
+  console.log("Before");
 
   const query = `
     INSERT INTO merchant_stores (
@@ -376,6 +375,90 @@ export const createMerchantStore = async (merchantId, storeProfileData) => {
   const { rows } = await pool.query(query, values);
 
   return rows[0];
+};
+
+// Update Merchant Store Profile
+export const updateMerchantStoreProfileModel = async ({
+  merchantId,
+  updates,
+}) => {
+  const editableColumns = {
+    storeName: "store_name",
+    name: "store_name",
+
+    storeLogo: "logo_url",
+    logoUrl: "logo_url",
+
+    storeBanner: "banner_url",
+    bannerUrl: "banner_url",
+
+    tagline: "tagline",
+    description: "description",
+
+    email: "contact_email",
+    phone: "contact_phone",
+
+    supportHours: "support_hours",
+    address: "address",
+    city: "city",
+    postalCode: "postal_code",
+  };
+
+  const setClauses = [];
+  const values = [];
+
+  // Build dynamic UPDATE query
+  for (const [field, column] of Object.entries(editableColumns)) {
+    if (Object.hasOwn(updates, field)) {
+      // Avoid duplicate database columns when aliases are supplied
+      if (setClauses.some((clause) => clause.startsWith(`${column} =`))) {
+        continue;
+      }
+
+      values.push(updates[field]);
+
+      setClauses.push(`${column} = $${values.length}`);
+    }
+  }
+
+  if (setClauses.length === 0) {
+    throw new Error("No valid store profile fields provided.");
+  }
+
+  // Add merchant ID
+  values.push(merchantId);
+
+  const merchantIdPosition = values.length;
+
+  const query = `
+    UPDATE merchant_stores
+    SET
+      ${setClauses.join(", ")},
+      updated_at = CURRENT_TIMESTAMP
+    WHERE merchant_id = $${merchantIdPosition}
+    RETURNING
+      id,
+      merchant_id AS "merchantId",
+      store_name AS "name",
+      store_handle AS "handle",
+      tagline,
+      description,
+      logo_url AS "logoUrl",
+      banner_url AS "bannerUrl",
+      contact_email AS "email",
+      contact_phone AS "phone",
+      support_hours AS "supportHours",
+      address,
+      city,
+      postal_code AS "postalCode",
+      is_active AS "isActive",
+      created_at AS "createdAt",
+      updated_at AS "updatedAt";
+  `;
+
+  const result = await pool.query(query, values);
+
+  return result.rows[0] || null;
 };
 
 // // Updated user model

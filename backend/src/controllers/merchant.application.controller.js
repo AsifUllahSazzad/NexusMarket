@@ -11,6 +11,7 @@ import {
   hasMerchantStore,
   updateMerchantAccountModel,
   updateMerchantApplicationModel,
+  updateMerchantStoreProfileModel,
 } from "../models/merchantApplicationModel.js";
 import {
   deleteMerchantDocuments,
@@ -594,6 +595,41 @@ export const getMerchantStore = async (req, res) => {
       success: false,
       message:
         "An unexpected error occurred while checking the merchant store.",
+    });
+  }
+};
+
+// Update Store Profile - Merchant Store
+export const updateMerchantStoreProfile = async (req, res) => {
+
+  // console.log("Update Store Proifle: ", req.body)
+
+  try {
+    const merchantId = req.user.id;
+
+    const updatedStore = await updateMerchantStoreProfileModel({
+      merchantId,
+      updates: req.body,
+    });
+
+    if (!updatedStore) {
+      return res.status(404).json({
+        success: false,
+        message: "Store profile not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Store profile updated successfully.",
+      store: updatedStore,
+    });
+  } catch (error) {
+    console.error("Update Store Profile Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update store profile.",
     });
   }
 };

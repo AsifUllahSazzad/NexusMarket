@@ -5,6 +5,7 @@ import { authenticateToken } from "../middleware/authenticateToken.js";
 import { requireApprovedMerchant } from "../middleware/requireApprovedMerchant.js";
 import {
   createProductController,
+  deleteMerchantProductController,
   getMerchantProductsController,
   updateMerchantProductController,
   updateProductListingStatusController,
@@ -39,7 +40,7 @@ router.patch(
 );
 
 // Delete Single Product
-// router.delete("/:productId", removeProduct);
+router.delete("/:productId", deleteMerchantProductController);
 
 // Get one product belonging to logged-in merchant
 // router.get("/:productId", getMerchantProductByIdController);

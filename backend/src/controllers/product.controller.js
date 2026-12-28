@@ -1,5 +1,6 @@
 import {
   createProductModel,
+  deleteMerchantProductModel,
   getMerchantProductsModel,
   updateMerchantProductModel,
   updateMerchantProductStockModel,
@@ -283,65 +284,43 @@ export const updateMerchantProductController = async (req, res, next) => {
   }
 };
 
-// // Delete Single Product
-// export const removeProduct = async (req, res, next) => {
-//   try {
-//     const { productId } = req.params;
-//     const merchantId = req.user.id;
+// Delete Single Product - Merchant Product
+export const deleteMerchantProductController = async (req, res) => {
+  try {
+    const { productId } = req.params;
+    const merchantId = req.user.id;
 
-//     // Validate product ID
-//     if (!/^[1-9]\d*$/.test(productId)) {
-//       return res.status(400).json({
-//         success: false,
-//         message: "Invalid product ID.",
-//       });
-//     }
+    if (!productId || !/^\d+$/.test(productId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID.",
+      });
+    }
 
-//     const deletedProduct = await deleteProduct(productId, merchantId);
+    const deletedProduct = await deleteMerchantProductModel({
+      productId,
+      merchantId,
+    });
 
-//     if (!deletedProduct) {
-//       return res.status(404).json({
-//         success: false,
-//         message: "Product not found.",
-//       });
-//     }
+    if (!deletedProduct) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "Product not found or you do not have permission to delete it.",
+      });
+    }
 
-//     return res.status(200).json({
-//       success: true,
-//       message: "Product deleted successfully.",
-//     });
-//   } catch (error) {
-//     next(error);
-//   }
-// };
+    return res.status(200).json({
+      success: true,
+      message: "Product deleted successfully.",
+      product: deletedProduct,
+    });
+  } catch (error) {
+    console.error("Delete merchant product controller error:", error);
 
-// // Get one product belonging to logged-in merchant -> Not use
-// export const getMerchantProductByIdController = async (req, res, next) => {
-//   try {
-//     const merchantId = req.user.id;
-//     const { productId } = req.params;
-
-//     if (!/^\d+$/.test(productId)) {
-//       return res.status(400).json({
-//         success: false,
-//         message: "Invalid product ID.",
-//       });
-//     }
-
-//     const product = await getProductById(productId, merchantId);
-
-//     if (!product) {
-//       return res.status(404).json({
-//         success: false,
-//         message: "Product not found.",
-//       });
-//     }
-
-//     return res.status(200).json({
-//       success: true,
-//       data: product,
-//     });
-//   } catch (error) {
-//     next(error);
-//   }
-// };
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete product.",
+    });
+  }
+};

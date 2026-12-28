@@ -195,20 +195,19 @@ export const updateMerchantProductModel = async ({
   };
 };
 
-// // Delete Single Product
-// export const deleteProduct = async (productId, merchantId) => {
-//   const query = `
-//     DELETE FROM products
-//     WHERE id = $1
-//       AND merchant_id = $2
-//     RETURNING id;
-//   `;
+// Delete Single Product
+export const deleteMerchantProductModel = async ({ productId, merchantId }) => {
+  const query = `
+    DELETE FROM products
+    WHERE id = $1
+      AND merchant_id = $2
+    RETURNING id, name;
+  `;
 
-//   const result = await pool.query(query, [productId, merchantId]);
+  const result = await pool.query(query, [productId, merchantId]);
 
-//   return result.rows[0] || null;
-// };
-
+  return result.rows[0] || null;
+};
 // // Get one product belonging to a merchant -> Not use
 // export const getProductById = async (productId, merchantId) => {
 //   const query = `
