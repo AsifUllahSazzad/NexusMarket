@@ -88,7 +88,8 @@ export const findMerchantApplicationByUserId = async (merchantId) => {
       ma.*,
       u.full_name,
       u.email,
-      u.mobile_phone
+      u.mobile_phone,
+      u.updated_at
     FROM merchant_applications ma
     INNER JOIN users u
       ON u.id = ma.user_id
@@ -485,31 +486,37 @@ export const updateMerchantAccountNameAndPhoneNumberModel = async ({
   return result.rows[0] || null;
 };
 
-// // Get current user's password hash
-// export const findUserPasswordById = async (userId) => {
-//   const query = `
-//      SELECT password_hash
-//     FROM users
-//     WHERE id = $1;
-//   `;
+// Find Merchant Password
+export const getMerchantPasswordModel = async (merchantId) => {
+  const query = `
+    SELECT password_hash
+    FROM users
+    WHERE id = $1
+      AND role = 'merchant'
+    LIMIT 1
+  `;
 
-//   const { rows } = await pool.query(query, [userId]);
+  const result = await pool.query(query, [merchantId]);
 
-//   return rows[0] || null;
-// };
+  return result.rows[0] || null;
+};
 
-// // Update user's password
-// export const updateUserPassword = async (userId, passwordHash) => {
-//   const query = `
-//   UPDATE users
-//     SET
-//       password_hash = $1,
-//       password_changed_at = NOW()
-//     WHERE id = $2
-//     RETURNING password_changed_at;
-//   `;
+// Update Merchant Password
+export const updateMerchantPasswordModel = async ({
+  merchantId,
+  newPasswordHash,
+}) => {
+  const query = `
+    UPDATE users
+    SET
+      password_hash = $1,
+      updated_at = CURRENT_TIMESTAMP
+    WHERE id = $2
+      AND role = 'merchant'
+    RETURNING id;
+  `;
 
-//   const { rows } = await pool.query(query, [passwordHash, userId]);
+  const result = await pool.query(query, [newPasswordHash, merchantId]);
 
-//   return rows[0] || null;
-// };
+  return result.rows[0] || null;
+};

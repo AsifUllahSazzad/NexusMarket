@@ -7,6 +7,7 @@ import {
   postMerchantStore,
   resubmitMerchantApplicationController,
   updateMerchantAccountController,
+  updateMerchantPasswordController,
   updateMerchantStoreProfile,
 } from "../controllers/merchant.application.controller.js";
 import { merchantDocumentUpload } from "../middleware/merchantUpload.middleware.js";
@@ -49,11 +50,6 @@ router.put(
 router.patch("/profile", updateMerchantAccountController);
 
 // Update user password
-// router.patch(
-//   "/profile/password",
-//   updatePasswordValidation,
-//   validate,
-//   updateMerchantPassword,
-// );
+router.patch("/profile/password", updateMerchantPasswordController);
 
 export default router;

@@ -8,10 +8,12 @@ import {
   createMerchantUser,
   findMerchantApplicationByUserId,
   findRejectedMerchantApplicationModel,
+  getMerchantPasswordModel,
   hasMerchantStore,
   updateMerchantAccountModel,
   updateMerchantAccountNameAndPhoneNumberModel,
   updateMerchantApplicationModel,
+  updateMerchantPasswordModel,
   updateMerchantStoreProfileModel,
 } from "../models/merchantApplicationModel.js";
 import {
@@ -228,6 +230,8 @@ export const getMerchantProfile = async (req, res) => {
 
     const application = await findMerchantApplicationByUserId(merchantId);
 
+    console.log(application);
+
     // Application not found
     if (!application) {
       return res.status(404).json({
@@ -261,6 +265,14 @@ export const getMerchantProfile = async (req, res) => {
 
       submittedAt: application.submitted_at
         ? new Date(application.submitted_at).toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "long",
+            year: "numeric",
+          })
+        : null,
+
+      updatedAt: application.updated_at
+        ? new Date(application.updated_at).toLocaleDateString("en-GB", {
             day: "2-digit",
             month: "long",
             year: "numeric",
@@ -739,84 +751,96 @@ export const updateMerchantAccountController = async (req, res) => {
   }
 };
 
-// // Update user password
-// export const updateMerchantPassword = async (req, res) => {
-//   try {
-//     const userId = req.user.id;
+// Update Merchant User Password
+export const updateMerchantPasswordController = async (req, res) => {
+  console.log("Update->", req.body);
 
-//     /*
-//     currentPassword: 'Sazzad1',
-//   newPassword: 'Sazzad123',
-//   confirmPassword: 'Sazzad123'
-//     */
+  try {
+    const merchantId = req.user.id;
 
-//     const { currentPassword, newPassword } = req.body;
+    const { currentPassword, newPassword } = req.body;
 
-//     // Find user's existing password hash
-//     const user = await findUserPasswordById(userId);
+    // Validate request body
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Current password and new password are required.",
+      });
+    }
 
-//     if (!user) {
-//       return res.status(404).json({
-//         success: false,
-//         message: "User not found.",
-//       });
-//     }
+    // Validate new password
+    if (newPassword.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be at least 8 characters long.",
+      });
+    }
 
-//     // Verify current password
-//     const isPasswordValid = await bcrypt.compare(
-//       currentPassword,
-//       user.password_hash,
-//     );
+    if (
+      !/[A-Z]/.test(newPassword) ||
+      !/[a-z]/.test(newPassword) ||
+      !/[\d\W_]/.test(newPassword)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Password must contain uppercase, lowercase, and a number or special character.",
+      });
+    }
 
-//     if (!isPasswordValid) {
-//       return res.status(401).json({
-//         success: false,
-//         message: "Current password is incorrect.",
-//       });
-//     }
+    // Get existing password hash
+    const merchant = await getMerchantPasswordModel(merchantId);
 
-//     // Prevent using the same password again
-//     const isSamePassword = await bcrypt.compare(
-//       newPassword,
-//       user.password_hash,
-//     );
+    if (!merchant) {
+      return res.status(404).json({
+        success: false,
+        message: "Merchant account not found.",
+      });
+    }
 
-//     if (isSamePassword) {
-//       return res.status(400).json({
-//         success: false,
-//         message: "New password must be different from current password.",
-//       });
-//     }
+    // Verify current password
+    const isPasswordValid = await bcrypt.compare(
+      currentPassword,
+      merchant.password_hash,
+    );
 
-//     // Hash new password
-//     const saltRounds = 12;
+    if (!isPasswordValid) {
+      return res.status(400).json({
+        success: false,
+        message: "Your current password is incorrect.",
+      });
+    }
 
-//     const newPasswordHash = await bcrypt.hash(newPassword, saltRounds);
+    // Prevent reusing the current password
+    if (currentPassword === newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be different from your current password.",
+      });
+    }
 
-//     // Update database
-//     const updatedUser = await updateUserPassword(userId, newPasswordHash);
+    // Hash new password
+    const saltRounds = 12;
 
-//     if (!updatedUser) {
-//       return res.status(500).json({
-//         success: false,
-//         message: "Failed to update password.",
-//       });
-//     }
+    const newPasswordHash = await bcrypt.hash(newPassword, saltRounds);
 
-//     // Send response
-//     return res.status(200).json({
-//       success: true,
-//       message: "Password updated successfully.",
-//       data: {
-//         passwordChangedAt: updatedUser.password_changed_at,
-//       },
-//     });
-//   } catch (error) {
-//     console.error("Update merchant password error:", error);
+    // Update database
+    await updateMerchantPasswordModel({
+      merchantId,
+      newPasswordHash,
+    });
 
-//     return res.status(500).json({
-//       success: false,
-//       message: "Internal server error.",
-//     });
-//   }
-// };
+    // Success response
+    return res.status(200).json({
+      success: true,
+      message: "Merchant account password updated successfully.",
+    });
+  } catch (error) {
+    console.error("Update Merchant Password Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error. Unable to update password.",
+    });
+  }
+};
