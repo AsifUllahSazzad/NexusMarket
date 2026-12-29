@@ -461,25 +461,29 @@ export const updateMerchantStoreProfileModel = async ({
   return result.rows[0] || null;
 };
 
-// // Updated user model
-// export const updateProfileModel = async (userId, owner_name, phone) => {
-//   const query = `
-//   UPDATE users
-//     SET
-//       full_name = COALESCE($1, full_name),
-//       mobile_phone = COALESCE($2, mobile_phone)
-//     WHERE id = $3
-//     RETURNING id, full_name, mobile_phone, email;
-//   `;
+// Updated Merchant Model (name, phone)
+export const updateMerchantAccountNameAndPhoneNumberModel = async ({
+  userId,
+  fullName,
+  phone,
+}) => {
+  const query = `
+    UPDATE users
+    SET
+      full_name = COALESCE($1, full_name),
+      mobile_phone = COALESCE($2, mobile_phone),
+      updated_at = NOW()
+    WHERE id = $3
+      AND role = 'merchant'
+    RETURNING id, full_name, email, mobile_phone;
+  `;
 
-//   const result = await pool.query(query, [
-//     owner_name ?? null,
-//     phone ?? null,
-//     userId,
-//   ]);
+  const values = [fullName, phone, userId];
 
-//   return result.rows[0];
-// };
+  const result = await pool.query(query, values);
+
+  return result.rows[0] || null;
+};
 
 // // Get current user's password hash
 // export const findUserPasswordById = async (userId) => {
