@@ -98,6 +98,8 @@ export const MerchantSettingsView = ({
 }) => {
   const [activeTab, setActiveTab] = useState(requestedTab || "all");
 
+  console.log(settings);
+
   useEffect(() => {
     if (requestedTabNonce && requestedTab) {
       setActiveTab(requestedTab);
@@ -126,7 +128,9 @@ export const MerchantSettingsView = ({
   const [notifications, setNotifications] = useState({
     ...(settings?.notifications || {}),
   });
-  const [security, setSecurity] = useState({ ...(settings?.security || {}) });
+  const [security, setSecurity] = useState({ ...(settings || {}) });
+
+  // console.log("Security:", security)
 
   const [passwords, setPasswords] = useState({
     current: "",
@@ -236,12 +240,22 @@ export const MerchantSettingsView = ({
   const handleSavePersonal = (e) => {
     e.preventDefault();
     const nextErrors = {};
-    if (!personal.ownerName.trim() || personal.ownerName.trim().length < 2) {
-      nextErrors.ownerName = "Enter your full name (at least 2 characters).";
+
+    // Name
+    if (!personal.ownerName.trim() || personal.ownerName.trim().length < 4) {
+      nextErrors.ownerName = "Enter your full name (at least 4 characters).";
+    } else if (
+      !/^[A-Za-z]+(?:[ .'\u2019-][A-Za-z]+)*$/.test(personal.ownerName.trim())
+    ) {
+      nextErrors.ownerName =
+        "Name can only contain letters, spaces, apostrophes, and hyphens.";
     }
-    const cleanPhone = personal.phone.replace(/[\s-]/g, "").trim();
-    if (!cleanPhone || cleanPhone.length < 8) {
-      nextErrors.phone = "Enter a valid mobile phone number.";
+
+    const cleanPhone = personal.phone.replace(/[\s-]/g, "");
+    if (!cleanPhone) {
+      nextErrors.phone = "Mobile number is required.";
+    } else if (!/^(?:\+?880|0)1[3-9]\d{8}$/.test(cleanPhone)) {
+      nextErrors.phone = "Enter a valid mobile number (e.g. 01712345678).";
     }
 
     setPersonalErrors(nextErrors);
@@ -437,7 +451,7 @@ export const MerchantSettingsView = ({
                 Password Updated
               </span>
               <p className="mt-0.5 text-sm font-bold font-mono tabular-nums text-on-surface">
-                {security.lastPasswordUpdate || "—"}
+                {security.submittedAt || "—"}
               </p>
             </div>
           </div>
@@ -755,7 +769,7 @@ export const MerchantSettingsView = ({
                   inventory, and payout controls.
                 </p>
                 <p className="pt-1 text-[11px] text-on-surface-variant font-mono tabular-nums">
-                  Last updated · {security.lastPasswordUpdate || "—"}
+                  Last updated · {security.submittedAt || "—"}
                 </p>
               </div>
 

@@ -1,18 +1,16 @@
 import { useEffect, useState } from "react";
+import { Navigate } from "react-router";
+import axios from "axios";
+
 import { MerchantPending } from "../pages/merchant/MerchantPending";
 import { MerchantRejected } from "../pages/merchant/MerchantRejected";
-import { useNavigate } from "react-router";
-import axios from "axios";
-import { MerchantNoStoreView } from "../pages/merchant/MerchantNoStoreView";
 
 const MerchantApplicationStatus = () => {
   const [application, setApplication] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const navigate = useNavigate();
-
-  // Fetch merchant data
+  // 1. Fetch merchant application
   useEffect(() => {
     const fetchApplication = async () => {
       try {
@@ -36,8 +34,6 @@ const MerchantApplicationStatus = () => {
 
         const data = await response.json();
 
-        // console.log(data);
-
         if (!response.ok) {
           throw new Error(
             data.message || `Request failed (${response.status})`,
@@ -60,14 +56,7 @@ const MerchantApplicationStatus = () => {
     fetchApplication();
   }, []);
 
-  // Merchant Status Approved
-  useEffect(() => {
-    if (application?.status === "approved") {
-      navigate("/merchant/dashboard", { replace: true });
-    }
-  }, [application, navigate]);
-
-  // Resubmit application
+  // 2. Resubmit application
   const handleResubmit = async (formData) => {
     const token = localStorage.getItem("token");
 
@@ -86,17 +75,14 @@ const MerchantApplicationStatus = () => {
         },
       );
 
-      const result = response.data;
-
-      const updatedApplication = result.data?.application;
+      const updatedApplication = response.data.data?.application;
 
       if (!updatedApplication) {
         throw new Error("Updated application data was not returned.");
       }
 
-      setTimeout(() => {
-        window.location.reload();
-      }, 1000);
+      // Update application without reloading the page
+      setApplication(updatedApplication);
 
       return updatedApplication;
     } catch (error) {
@@ -109,12 +95,14 @@ const MerchantApplicationStatus = () => {
     }
   };
 
-  // 1. Loading state
+  // ======================================
+  // 3. CONDITIONAL RENDERING
+  // ======================================
+
   if (loading) {
     return <p>Loading merchant application...</p>;
   }
 
-  // 2. Error state
   if (error) {
     return (
       <div className="max-w-xl mx-auto mt-10 p-6 rounded-2xl border border-red-500/30 bg-red-500/5">
@@ -134,31 +122,26 @@ const MerchantApplicationStatus = () => {
     );
   }
 
-  // Application not found
   if (!application) {
     return <p>Merchant application information not found.</p>;
   }
 
-  // Pending application
-  if (application?.status === "pending") {
+  // 4. Approved application
+  if (application.status === "approved") {
+    return <Navigate to="/merchant/no-store" replace />;
+  }
+
+  // 5. Pending application
+  if (application.status === "pending") {
     return <MerchantPending application={application} />;
   }
 
-  // Rejected application
-  if (application?.status === "rejected") {
+  // 6. Rejected application
+  if (application.status === "rejected") {
     return (
       <MerchantRejected application={application} onResubmit={handleResubmit} />
     );
   }
-
-  // // Merchant Approved
-  // if (application?.status === "approved"){
-  //   return (
-  //     <MerchantNoStoreView />
-  //   )
-  // }
-
-  // console.log(application?.status)
 
   return <p>Unknown application status.</p>;
 };

@@ -18,7 +18,6 @@ const MerchantDashboardScreen = ({
   applicationStatus = "approved",
   merchantApplication = {},
   hasCreatedStore = true,
-  storeProfile: externalStoreProfile,
   onStoreProfileChange,
   orders: externalOrders,
   onOrdersChange,
@@ -39,6 +38,7 @@ const MerchantDashboardScreen = ({
   const {
     products: loadedProducts = [],
     storeProfile: loadedStoreProfile = null,
+    merchantProfile: loadedMerchantProfile = null,
   } = useLoaderData();
 
   // console.log(loadedStoreProfile)
@@ -93,10 +93,50 @@ const MerchantDashboardScreen = ({
     normalizeStoreProfile(loadedStoreProfile),
   );
 
+  const normalizeMerchantProfile = (profile = {}) => ({
+    id: profile.id ?? null,
+    userId: profile.user_id ?? null,
+
+    ownerName: profile.ownerName ?? profile.full_name ?? "",
+    email: profile.email ?? "",
+    phone: profile.phone ?? profile.mobile_phone ?? "",
+
+    sellerType: profile.sellerType ?? profile.seller_type ?? "",
+    nidNumber: profile.nidNumber ?? profile.nid_number ?? "",
+    tradeLicense: profile.tradeLicense ?? profile.trade_license_code ?? "",
+
+    status: profile.status ?? "",
+
+    rejectionTitle: profile.rejectionTitle ?? profile.rejection_title ?? null,
+    rejectionReason:
+      profile.rejectionReason ?? profile.rejection_reason ?? null,
+    requiredAction: profile.requiredAction ?? profile.required_action ?? null,
+
+    reviewedAt: profile.reviewedAt ?? profile.reviewed_at ?? null,
+    submittedAt: profile.submittedAt ?? profile.submitted_at ?? null,
+
+    documents: {
+      nidFrontUrl:
+        profile.documents?.nidFrontUrl ?? profile.nid_front_url ?? "",
+      nidBackUrl: profile.documents?.nidBackUrl ?? profile.nid_back_url ?? "",
+      ownerPhotoUrl:
+        profile.documents?.ownerPhotoUrl ?? profile.owner_photo_url ?? "",
+      tradeLicenseDocumentUrl:
+        profile.documents?.tradeLicenseDocumentUrl ??
+        profile.trade_license_document_url ??
+        "",
+    },
+  });
+
+  const [settings, setSettings] = useState(() =>
+    normalizeMerchantProfile(loadedMerchantProfile),
+  );
+
   useEffect(() => {
     setProducts(loadedProducts.map(normalizeProduct));
     setStoreProfile(normalizeStoreProfile(loadedStoreProfile));
-  }, [loadedProducts, loadedStoreProfile]);
+    setSettings(normalizeMerchantProfile(loadedMerchantProfile));
+  }, [loadedProducts, loadedStoreProfile, loadedMerchantProfile]);
 
   const updateStoreProfile = (nextProfile) => {
     setStoreProfile(nextProfile);
@@ -168,7 +208,7 @@ const MerchantDashboardScreen = ({
     setInternalReviews(next);
     onReviewsChange?.(next);
   };
-  const [settings, setSettings] = useState(MERCHANT_DASHBOARD_DATA.settings);
+
   const [bannerMessage, setBannerMessage] = useState("");
 
   const baseKpis = kpisByPeriod[period];
@@ -921,9 +961,53 @@ const MerchantDashboardScreen = ({
     setBannerMessage("Public reply published to customer review.");
   };
 
-  const handleSaveSettings = (updatedSettings, message) => {
-    setSettings(updatedSettings);
-    setBannerMessage(message || "Merchant settings saved.");
+  // Merchant Name and Phone Number Update
+  const handleSaveSettings = async (updatedSettings, message) => {
+    try {
+      const token = localStorage.getItem("token");
+
+      if (!token) {
+        setBannerMessage("Session expired. Please log in again.");
+        return;
+      }
+
+      const response = await axios.patch(
+        "http://localhost:3000/api/merchant/profile",
+        {
+          ownerName: updatedSettings.ownerName,
+          phone: updatedSettings.phone,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        },
+      );
+
+      if (response.data.success) {
+        // Update frontend settings with backend response
+        setSettings((prev) => ({
+          ...prev,
+          ownerName: response.data.user.ownerName,
+          phone: response.data.user.phone,
+        }));
+
+        setBannerMessage(
+          message || "Merchant account information updated successfully.",
+        );
+      }
+    } catch (error) {
+      console.error(
+        "Update merchant settings error:",
+        error.response?.data || error,
+      );
+
+      setBannerMessage(
+        error.response?.data?.message ||
+          "Failed to update merchant account information.",
+      );
+    }
   };
 
   const handleExportCsv = () => {

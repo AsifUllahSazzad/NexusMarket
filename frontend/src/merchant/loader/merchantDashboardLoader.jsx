@@ -16,17 +16,20 @@ const merchantDashboardLoader = async () => {
       },
     };
 
-    const [productsResponse, storeResponse] = await Promise.all([
+    const [productsResponse, storeResponse, merchantProfileResponse] = await Promise.all([
       axios.get("http://localhost:3000/api/merchant/products", config),
 
       axios.get("http://localhost:3000/api/merchant/store/profile", config),
+
+      axios.get("http://localhost:3000/api/merchant/profile", config),
     ]);
 
-    // console.log(storeResponse.data.hasStore)
+    // console.log(merchantProfileResponse.data?.application)
 
     return {
       products: productsResponse.data.products || [],
       storeProfile: storeResponse.data.hasStore || null,
+      merchantProfile: merchantProfileResponse.data.application || null,
     };
   } catch (error) {
     console.error("Failed to load merchant dashboard:", error);

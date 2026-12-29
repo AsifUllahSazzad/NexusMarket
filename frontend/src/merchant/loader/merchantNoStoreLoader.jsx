@@ -1,3 +1,4 @@
+
 import axios from "axios";
 import { redirect } from "react-router";
 
@@ -5,14 +6,10 @@ const API_URL = "http://localhost:3000/api/merchant";
 
 export const merchantNoStoreLoader = async () => {
   try {
+    // 1. Authentication check
     const token = localStorage.getItem("token");
 
-    console.log("TOKEN:", token);
-    console.log("TOKEN EXISTS:", Boolean(token));
-
-    // 1. Authentication check
     if (!token) {
-      //   console.log("before");
       return redirect("/login");
     }
 
@@ -21,48 +18,62 @@ export const merchantNoStoreLoader = async () => {
         Authorization: `Bearer ${token}`,
       },
     };
-    console.log("before");
 
-    // 2. Check merchant application profile
-    const profileResponse = await axios.get(`${API_URL}/profile`, config);
+    // 2. Fetch merchant application profile
+    const profileResponse = await axios.get(
+      `${API_URL}/profile`,
+      config
+    );
 
     const application = profileResponse?.data?.application;
 
-    console.log(application);
-
-    // 3. Application approval check
+    // 3. Check application approval
     if (!application || application.status !== "approved") {
       return redirect("/merchant/application-status");
     }
 
-    // 4. Check merchant store
-    const storeResponse = await axios.get(`${API_URL}/store/profile`, config);
+    // 4. Fetch merchant store profile
+    const storeResponse = await axios.get(
+      `${API_URL}/store/profile`,
+      config
+    );
 
-    console.log(storeResponse);
+    const storeData = storeResponse.data;
 
-    const { hasStore } = storeResponse.data;
+    // 5. Normalize store existence
+    const hasStore =
+      storeData.hasStore === null &&
+      storeData.message === "Merchant store does not exist."
+        ? false
+        : storeData.hasStore;
 
-    // 5. Redirect if store already exists
+    // Validate backend response
+    if (typeof hasStore !== "boolean") {
+      throw new Error("Invalid store profile response from server.");
+    }
+
+    // 6. Redirect if store already exists
     if (hasStore) {
       return redirect("/merchant/dashboard");
     }
 
-    // 6. Approved merchant without a store
+    // 7. Approved merchant without a store
     return {
       profileResponse: profileResponse.data,
       application,
       hasStore,
     };
-  } catch (error) {
-    console.error("LOADER ERROR:", error);
-    console.error("API STATUS:", error.response?.status);
-    console.error("API RESPONSE:", error.response?.data);
 
-    if (error.response?.status === 401) {
+  } catch (error) {
+    console.error("Merchant No Store Loader Error:", error);
+
+    const status = error.response?.status;
+
+    if (status === 401) {
       return redirect("/login");
     }
 
-    if (error.response?.status === 403) {
+    if (status === 403) {
       return redirect("/merchant/application-status");
     }
 
