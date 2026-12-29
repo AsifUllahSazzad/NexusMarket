@@ -6,6 +6,7 @@ import {
   getMerchantStore,
   postMerchantStore,
   resubmitMerchantApplicationController,
+  updateMerchantAccountController,
   updateMerchantStoreProfile,
 } from "../controllers/merchant.application.controller.js";
 import { merchantDocumentUpload } from "../middleware/merchantUpload.middleware.js";
@@ -37,9 +38,17 @@ router.post("/store/profile", storeValidation, validate, postMerchantStore);
 router.get("/store/profile", getMerchantStore);
 
 // Update Store Profile
-router.put("/store/profile", storeValidation, validate, updateMerchantStoreProfile);
+router.put(
+  "/store/profile",
+  storeValidation,
+  validate,
+  updateMerchantStoreProfile,
+);
 
-// // Update user password
+// Update Merchant Name, Phone
+router.patch("/profile", updateMerchantAccountController);
+
+// Update user password
 // router.patch(
 //   "/profile/password",
 //   updatePasswordValidation,

@@ -10,6 +10,7 @@ import {
   findRejectedMerchantApplicationModel,
   hasMerchantStore,
   updateMerchantAccountModel,
+  updateMerchantAccountNameAndPhoneNumberModel,
   updateMerchantApplicationModel,
   updateMerchantStoreProfileModel,
 } from "../models/merchantApplicationModel.js";
@@ -601,7 +602,6 @@ export const getMerchantStore = async (req, res) => {
 
 // Update Store Profile - Merchant Store
 export const updateMerchantStoreProfile = async (req, res) => {
-
   // console.log("Update Store Proifle: ", req.body)
 
   try {
@@ -634,43 +634,110 @@ export const updateMerchantStoreProfile = async (req, res) => {
   }
 };
 
-// // Update user profile (name or phone)
-// export const updateUserProfile = async (req, res) => {
-//   try {
-//     const userId = req.user.id;
+// Update Merchant Name and Phone Number
+export const updateMerchantAccountController = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { ownerName } = req.body;
+    let { phone } = req.body;
 
-//     const { owner_name, phone } = req.body;
+    // Validate request body
+    if (ownerName === undefined && phone === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: "Name or phone number is required.",
+      });
+    }
 
-//     if (owner_name === undefined && phone === undefined) {
-//       return res.status(400).json({
-//         success: false,
-//         message: "Please provide at least one field to update.",
-//       });
-//     }
+    // Validate merchant full name
+    if (ownerName !== undefined) {
+      if (typeof ownerName !== "string") {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide a valid name.",
+        });
+      }
 
-//     const updatedUser = await updateProfileModel(userId, owner_name, phone);
+      const trimmedName = ownerName.trim();
 
-//     if (!updatedUser) {
-//       return res.status(404).json({
-//         success: false,
-//         message: "User not found.",
-//       });
-//     }
+      if (!trimmedName || trimmedName.length < 4) {
+        return res.status(400).json({
+          success: false,
+          message: "Enter your full name (at least 4 characters).",
+        });
+      } else if (!/^[A-Za-z]+(?:[ .'\u2019-][A-Za-z]+)*$/.test(trimmedName)) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Name can only contain letters, spaces, apostrophes, and hyphens.",
+        });
+      } else if (trimmedName.length > 150) {
+        return res.status(400).json({
+          success: false,
+          message: "Name cannot exceed 150 characters.",
+        });
+      }
+    }
 
-//     return res.status(200).json({
-//       success: true,
-//       message: "Profile updated successfully.",
-//       user: updatedUser,
-//     });
-//   } catch (error) {
-//     console.error("Update profile error:", error);
+    // Validate merchant phone number
+    if (phone !== undefined) {
+      if (typeof phone !== "string") {
+        return res.status(400).json({
+          success: false,
+          message: "Enter a valid mobile number.",
+        });
+      }
 
-//     return res.status(500).json({
-//       success: false,
-//       message: "Failed to update profile.",
-//     });
-//   }
-// };
+      const cleanPhone = phone.replace(/[\s-]/g, "");
+
+      if (!cleanPhone) {
+        return res.status(400).json({
+          success: false,
+          message: "Mobile number is required.",
+        });
+      } else if (!/^(?:\+?880|0)1[3-9]\d{8}$/.test(cleanPhone)) {
+        return res.status(400).json({
+          success: false,
+          message: "Enter a valid mobile number (e.g. 01712345678).",
+        });
+      }
+
+      phone = cleanPhone;
+    }
+
+    // Update user information
+    const updatedUser = await updateMerchantAccountNameAndPhoneNumberModel({
+      userId,
+      fullName: ownerName !== undefined ? ownerName.trim() : null,
+      phone: phone !== undefined ? phone : null,
+    });
+
+    if (!updatedUser) {
+      return res.status(404).json({
+        success: false,
+        message: "Merchant account not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Merchant account updated successfully.",
+      user: {
+        id: updatedUser.id,
+        ownerName: updatedUser.full_name,
+        email: updatedUser.email,
+        phone: updatedUser.mobile_phone,
+      },
+    });
+  } catch (error) {
+    console.error("Update Merchant Account Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error.",
+    });
+  }
+};
 
 // // Update user password
 // export const updateMerchantPassword = async (req, res) => {
