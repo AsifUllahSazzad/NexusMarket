@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import axios from "axios";
 
 const SELLER_TYPE_META = {
   "Registered Business": {
@@ -279,26 +280,93 @@ export const MerchantSettingsView = ({
     );
   };
 
-  const handlePasswordSubmit = (e) => {
-    e.preventDefault();
-    if (!passwords.current.trim()) {
-      setPasswordError("Enter your current password to verify this change.");
-      return;
-    }
-    if (passwords.next.length < 8) {
-      setPasswordError("New password must be at least 8 characters long.");
-      return;
-    }
-    if (passwords.next !== passwords.confirm) {
-      setPasswordError("New password and confirmation do not match.");
-      return;
-    }
+  // Handle Password Change
+const handlePasswordSubmit = async (e) => {
+  e.preventDefault();
+
+  // Validate current password
+  if (!passwords.current.trim()) {
+    setPasswordError(
+      "Enter your current password to verify this change."
+    );
+    return;
+  }
+
+  // Validate new password
+  if (passwords.next.length < 8) {
+    setPasswordError(
+      "New password must be at least 8 characters long."
+    );
+    return;
+  } else if (!/[A-Z]/.test(passwords.next)) {
+    setPasswordError(
+      "New password must contain at least one uppercase letter."
+    );
+    return;
+  } else if (!/[a-z]/.test(passwords.next)) {
+    setPasswordError(
+      "New password must contain at least one lowercase letter."
+    );
+    return;
+  } else if (!/[\d\W_]/.test(passwords.next)) {
+    setPasswordError(
+      "New password must contain at least one number or special character."
+    );
+    return;
+  }
+
+  // Confirm password
+  if (passwords.next !== passwords.confirm) {
+    setPasswordError(
+      "New password and confirmation do not match."
+    );
+    return;
+  }
+
+  // Prevent same password
+  if (passwords.current === passwords.next) {
+    setPasswordError(
+      "New password must be different from your current password."
+    );
+    return;
+  }
+
+  try {
     setPasswordError("");
+
+    const token = localStorage.getItem("token");
+
+    const response = await axios.patch(
+      "http://localhost:3000/api/merchant/profile/password",
+      {
+        currentPassword: passwords.current,
+        newPassword: passwords.next,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    // console.log("Response: ", response.data)
+
+    // Update security information after API success
     const updatedSecurity = {
       ...security,
       lastPasswordUpdate: "Just now",
     };
+
     setSecurity(updatedSecurity);
+
+    // Clear password fields
+    setPasswords({
+      current: "",
+      next: "",
+      confirm: "",
+    });
+
+    // Save settings
     onSaveSettings(
       {
         ...settings,
@@ -309,10 +377,21 @@ export const MerchantSettingsView = ({
         notifications,
         security: updatedSecurity,
       },
-      "Merchant account password updated.",
+      response.data.message ||
+        "Merchant account password updated."
     );
-    setPasswords({ current: "", next: "", confirm: "" });
-  };
+
+  } catch (error) {
+
+    // console.log("error: ",error)
+
+    setPasswordError(
+      error.response?.data?.message ||
+      "Unable to update your password. Please try again."
+    );
+  }
+};
+
 
   const handleToggleNotification = (key) => {
     const updated = { ...notifications, [key]: !notifications[key] };
@@ -451,7 +530,7 @@ export const MerchantSettingsView = ({
                 Password Updated
               </span>
               <p className="mt-0.5 text-sm font-bold font-mono tabular-nums text-on-surface">
-                {security.submittedAt || "—"}
+                {security.updatedAt || "—"}
               </p>
             </div>
           </div>
@@ -769,7 +848,7 @@ export const MerchantSettingsView = ({
                   inventory, and payout controls.
                 </p>
                 <p className="pt-1 text-[11px] text-on-surface-variant font-mono tabular-nums">
-                  Last updated · {security.submittedAt || "—"}
+                  Last updated · {security.updatedAt || "—"}
                 </p>
               </div>
 

@@ -112,6 +112,7 @@ const MerchantDashboardScreen = ({
       profile.rejectionReason ?? profile.rejection_reason ?? null,
     requiredAction: profile.requiredAction ?? profile.required_action ?? null,
 
+    updatedAt: profile.updatedAt ?? profile.updated_at ?? null,
     reviewedAt: profile.reviewedAt ?? profile.reviewed_at ?? null,
     submittedAt: profile.submittedAt ?? profile.submitted_at ?? null,
 
@@ -963,6 +964,9 @@ const MerchantDashboardScreen = ({
 
   // Merchant Name and Phone Number Update
   const handleSaveSettings = async (updatedSettings, message) => {
+    
+    // console.log("Updated Setting:", updatedSettings)
+
     try {
       const token = localStorage.getItem("token");
 

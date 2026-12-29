@@ -24,7 +24,7 @@ const merchantDashboardLoader = async () => {
       axios.get("http://localhost:3000/api/merchant/profile", config),
     ]);
 
-    // console.log(merchantProfileResponse.data?.application)
+    // console.log(merchantProfileResponse.data)
 
     return {
       products: productsResponse.data.products || [],
