@@ -1,21 +1,19 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import {
   normalizeBdDigits,
   formatBdPhoneDisplay,
   PasswordStrengthMeter,
 } from "./RegistrationShared";
+import axios from "axios";
 
-const BuyerRegistration = ({
-  onNavigate = () => {},
-  onBuyerRegister = () => {},
-}) => {
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [bdMobile, setBdMobile] = useState("");
+const BuyerRegistration = ({ onNavigate = () => {} }) => {
+  const [fullName, setFullName] = useState("Saheda Khan");
+  const [email, setEmail] = useState("asifshanto@gmail.com");
+  const [bdMobile, setBdMobile] = useState("01620913413");
   const [deliveryCity, setDeliveryCity] = useState("Dhaka");
   const [streetAddress, setStreetAddress] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const [password, setPassword] = useState("Sazzad123");
+  const [confirmPassword, setConfirmPassword] = useState("Sazzad123");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [agreed, setAgreed] = useState(true);
@@ -33,54 +31,248 @@ const BuyerRegistration = ({
     }
   };
 
+  const [emailStatus, setEmailStatus] = useState("idle");
+  // idle | checking | available | taken | error
+
+  const [emailMessage, setEmailMessage] = useState("");
+  const [isCheckingEmail, setIsCheckingEmail] = useState(false);
+
+  // Track which email has been checked
+  const [checkedEmail, setCheckedEmail] = useState("");
+
+  // Prevent outdated API responses
+  const emailRequestRef = useRef(0);
+
+  //   Check Email is exists or not
+  const checkEmailAvailability = async (value) => {
+    const normalizedEmail = value.trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!normalizedEmail || !emailRegex.test(normalizedEmail)) {
+      setEmailStatus("idle");
+      setEmailMessage("");
+      setCheckedEmail("");
+      setIsCheckingEmail(false);
+
+      return false;
+    }
+
+    // Skip checking if already verified
+    if (checkedEmail === normalizedEmail && emailStatus === "available") {
+      return true;
+    }
+
+    const requestId = ++emailRequestRef.current;
+
+    try {
+      setIsCheckingEmail(true);
+      setEmailStatus("checking");
+      setEmailMessage("");
+
+      // API request and 20-second loading duration run together
+      const [requestResult] = await Promise.allSettled([
+        axios.get("http://localhost:3000/api/auth/check-email", {
+          params: {
+            email: normalizedEmail,
+          },
+        }),
+
+        new Promise((resolve) => setTimeout(resolve, 1000)),
+      ]);
+
+      // Ignore outdated requests
+      if (requestId !== emailRequestRef.current) {
+        return false;
+      }
+
+      if (requestResult.status === "rejected") {
+        throw requestResult.reason;
+      }
+
+      const response = requestResult.value;
+
+      if (!response.data.success) {
+        setEmailStatus("error");
+        setEmailMessage(response.data.message || "Unable to verify email.");
+        return false;
+      }
+
+      if (response.data.available) {
+        setEmailStatus("available");
+        setEmailMessage("Email is available.");
+        setCheckedEmail(normalizedEmail);
+
+        clearError("email");
+
+        return true;
+      }
+
+      setEmailStatus("taken");
+      setEmailMessage("This email is already registered.");
+      setCheckedEmail(normalizedEmail);
+
+      return false;
+    } catch (error) {
+      console.error("Email Availability Error:", error);
+
+      if (requestId !== emailRequestRef.current) {
+        return false;
+      }
+
+      setEmailStatus("error");
+      setEmailMessage(
+        error.response?.data?.message ||
+          "Unable to verify email. Please try again.",
+      );
+
+      return false;
+    } finally {
+      if (requestId === emailRequestRef.current) {
+        setIsCheckingEmail(false);
+      }
+    }
+  };
+
   const formattedPhone = formatBdPhoneDisplay(bdMobile);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
+  //   Validation
+  const validateBuyerForm = () => {
     const nextErrors = {};
 
-    if (!fullName.trim() || fullName.trim().length < 2) {
-      nextErrors.fullName = "Enter your full name (at least 2 characters).";
+    // Name Validation
+    if (!fullName.trim() || fullName.trim().length < 4) {
+      nextErrors.fullName = "Enter your full name (at least 4 characters).";
+    } else if (!/^[A-Za-z]+(?:[ .'\u2019-][A-Za-z]+)*$/.test(fullName.trim())) {
+      nextErrors.fullName =
+        "Name can only contain letters, spaces, apostrophes, and hyphens.";
     }
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      nextErrors.email = "Enter a valid buyer email address.";
+
+    // Email Validation
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!normalizedEmail) {
+      nextErrors.email = "Email is required.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      nextErrors.email = "Enter a valid email address.";
     }
-    if (!/^1[3-9]\d{8}$/.test(bdMobile)) {
+
+    // Phone Validation
+    if (!/^01[3-9]\d{8}$/.test(bdMobile)) {
       nextErrors.bdMobile =
         "Enter a valid 10-digit Bangladesh mobile number after +880 (e.g. 1712345678).";
     }
+
+    // Delivery City Validation
     if (!deliveryCity.trim()) {
       nextErrors.deliveryCity = "Select your delivery city.";
     }
+
+    // Password Validation
     if (password.length < 8) {
       nextErrors.password = "Password must be at least 8 characters long.";
+    } else if (!/[A-Z]/.test(password)) {
+      nextErrors.password =
+        "Password must contain at least one uppercase letter.";
+    } else if (!/[a-z]/.test(password)) {
+      nextErrors.password =
+        "Password must contain at least one lowercase letter.";
+    } else if (!/[\d\W_]/.test(password)) {
+      nextErrors.password =
+        "Password must contain at least one number or symbol.";
     }
+
+    // Confirm Password Validation
     if (!confirmPassword || confirmPassword !== password) {
       nextErrors.confirmPassword = "Passwords do not match.";
     }
+
+    // Terms Validation
     if (!agreed) {
       nextErrors.agreed =
         "Accept the Buyer Terms & 7-Day Doorstep Inspection Rules to continue.";
     }
 
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
 
-    setIsSubmitting(true);
-    setTimeout(() => {
-      onBuyerRegister({
-        fullName: fullName.trim(),
-        email: email.trim(),
-        phone: formattedPhone,
-        deliveryCity: deliveryCity.trim(),
-        streetAddress: streetAddress.trim(),
-      });
-      setIsSubmitting(false);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  // Handle Buyer Registration
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    // Prevent duplicate submissions
+    if (isSubmitting || isCheckingEmail) return;
+
+    // Step 1: Validate Buyer Form
+    const isFormValid = validateBuyerForm();
+
+    if (!isFormValid) return;
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    try {
+      // Step 2: Check Email Availability
+      const isEmailAvailable = await checkEmailAvailability(normalizedEmail);
+
+      if (!isEmailAvailable) return;
+
+      // Step 3: Submit Buyer Registration
+      setIsSubmitting(true);
+
+      const response = await axios.post(
+        "http://localhost:3000/api/auth/register/buyer",
+        {
+          fullName: fullName.trim(),
+          email: normalizedEmail,
+          phone: formattedPhone,
+          password,
+          confirmPassword,
+          deliveryCity: deliveryCity.trim(),
+          streetAddress: streetAddress.trim(),
+          agreed,
+        },
+      );
+
+      // Step 4: Extract JWT and User Information
+      const { token, user } = response.data;
+
+      if (!token || !user) {
+        throw new Error(
+          "Registration succeeded, but authentication data is missing.",
+        );
+      }
+
+      // Step 5: Save Authentication Information
+      localStorage.setItem("token", token);
+      localStorage.setItem("user", JSON.stringify(user));
+
+      console.log("Buyer Registration Success:", response.data);
+
+      // Step 6: Registration Success
       setSuccess(true);
+
+      // Step 7: Navigate to Buyer Dashboard
       setTimeout(() => {
         onNavigate("buyer");
       }, 1500);
-    }, 850);
+    } catch (error) {
+      console.error("Buyer Registration Error:", error);
+
+      const apiErrors = error.response?.data?.errors;
+
+      const message =
+        (Array.isArray(apiErrors) ? apiErrors[0] : apiErrors) ||
+        error.response?.data?.message ||
+        error.message ||
+        "Buyer registration failed. Please try again.";
+
+      setErrors({
+        submit: message,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const buyerPerks = [
@@ -352,19 +544,58 @@ const BuyerRegistration = ({
                       type="email"
                       required
                       value={email}
-                      aria-invalid={Boolean(errors.email)}
+                      aria-invalid={
+                        Boolean(errors.email) || emailStatus === "taken"
+                      }
                       onChange={(e) => {
-                        setEmail(e.target.value);
+                        const value = e.target.value;
+
+                        setEmail(value);
+
+                        // Invalidate previous API requests
+                        emailRequestRef.current++;
+
+                        setEmailStatus("idle");
+                        setEmailMessage("");
+                        setCheckedEmail("");
+                        setIsCheckingEmail(false);
+
                         clearError("email");
                       }}
                       placeholder="nadia@example.com"
                       className={`w-full h-11 pl-9 pr-3 rounded-xl text-on-surface focus:outline-none focus:ring-1 border transition-colors ${
-                        errors.email
+                        errors.email || emailStatus === "taken"
                           ? "bg-error/[0.04] border-error focus:ring-error"
                           : "bg-surface-container-low/70 border-outline-variant/60 focus:border-primary focus:ring-primary"
                       }`}
                     />
                   </div>
+                  {emailStatus === "checking" && (
+                    <p className="mt-1.5 text-[11px] text-on-surface-variant flex items-center gap-1">
+                      <span className="material-symbols-outlined text-sm animate-spin">
+                        progress_activity
+                      </span>
+                      Checking email availability...
+                    </p>
+                  )}
+
+                  {emailStatus === "available" && (
+                    <p className="mt-1.5 text-[11px] text-emerald-600 flex items-center gap-1">
+                      <span className="material-symbols-outlined text-sm">
+                        check_circle
+                      </span>
+                      Email is available.
+                    </p>
+                  )}
+
+                  {(emailStatus === "taken" || emailStatus === "error") && (
+                    <p className="mt-1.5 text-[11px] text-error flex items-center gap-1">
+                      <span className="material-symbols-outlined text-sm">
+                        error
+                      </span>
+                      {emailMessage}
+                    </p>
+                  )}
                   {errors.email && (
                     <p
                       role="alert"
@@ -596,23 +827,25 @@ const BuyerRegistration = ({
 
                 <button
                   type="submit"
-                  disabled={isSubmitting}
-                  className="w-full min-h-[46px] py-3 px-5 bg-primary hover:bg-primary-container disabled:opacity-70 text-on-primary rounded-xl font-semibold text-xs sm:text-sm transition-colors cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap shadow-xs"
+                  disabled={isSubmitting || isCheckingEmail}
+                  className="w-full min-h-[46px] py-3 px-5 bg-primary hover:bg-primary-container disabled:opacity-70  text-on-primary rounded-xl font-semibold text-xs sm:text-sm transition-colors cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap shadow-xs  disabled:cursor-not-allowed ..."
                 >
-                  {isSubmitting ? (
+                  {isCheckingEmail ? (
                     <>
-                      <span className="material-symbols-outlined text-base animate-spin">
+                      <span className="material-symbols-outlined animate-spin">
+                        progress_activity
+                      </span>
+                      <span>Checking Email...</span>
+                    </>
+                  ) : isSubmitting ? (
+                    <>
+                      <span className="material-symbols-outlined animate-spin">
                         refresh
                       </span>
                       <span>Creating Buyer Account...</span>
                     </>
                   ) : (
-                    <>
-                      <span className="material-symbols-outlined text-lg">
-                        verified_user
-                      </span>
-                      <span>Create Buyer Account &amp; Start Exploring</span>
-                    </>
+                    <span>Create Buyer Account &amp; Start Exploring</span>
                   )}
                 </button>
               </div>
