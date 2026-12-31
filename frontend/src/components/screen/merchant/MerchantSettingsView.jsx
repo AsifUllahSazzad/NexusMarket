@@ -89,6 +89,8 @@ const SETTING_TABS = [
   },
 ];
 
+const API_URL = "http://localhost:3000";
+
 export const MerchantSettingsView = ({
   settings,
   application = {},
@@ -99,7 +101,7 @@ export const MerchantSettingsView = ({
 }) => {
   const [activeTab, setActiveTab] = useState(requestedTab || "all");
 
-  console.log(settings);
+  // console.log(settings.documents.ownerPhotoUrl);
 
   useEffect(() => {
     if (requestedTabNonce && requestedTab) {
@@ -281,117 +283,107 @@ export const MerchantSettingsView = ({
   };
 
   // Handle Password Change
-const handlePasswordSubmit = async (e) => {
-  e.preventDefault();
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
 
-  // Validate current password
-  if (!passwords.current.trim()) {
-    setPasswordError(
-      "Enter your current password to verify this change."
-    );
-    return;
-  }
+    // Validate current password
+    if (!passwords.current.trim()) {
+      setPasswordError("Enter your current password to verify this change.");
+      return;
+    }
 
-  // Validate new password
-  if (passwords.next.length < 8) {
-    setPasswordError(
-      "New password must be at least 8 characters long."
-    );
-    return;
-  } else if (!/[A-Z]/.test(passwords.next)) {
-    setPasswordError(
-      "New password must contain at least one uppercase letter."
-    );
-    return;
-  } else if (!/[a-z]/.test(passwords.next)) {
-    setPasswordError(
-      "New password must contain at least one lowercase letter."
-    );
-    return;
-  } else if (!/[\d\W_]/.test(passwords.next)) {
-    setPasswordError(
-      "New password must contain at least one number or special character."
-    );
-    return;
-  }
+    // Validate new password
+    if (passwords.next.length < 8) {
+      setPasswordError("New password must be at least 8 characters long.");
+      return;
+    } else if (!/[A-Z]/.test(passwords.next)) {
+      setPasswordError(
+        "New password must contain at least one uppercase letter.",
+      );
+      return;
+    } else if (!/[a-z]/.test(passwords.next)) {
+      setPasswordError(
+        "New password must contain at least one lowercase letter.",
+      );
+      return;
+    } else if (!/[\d\W_]/.test(passwords.next)) {
+      setPasswordError(
+        "New password must contain at least one number or special character.",
+      );
+      return;
+    }
 
-  // Confirm password
-  if (passwords.next !== passwords.confirm) {
-    setPasswordError(
-      "New password and confirmation do not match."
-    );
-    return;
-  }
+    // Confirm password
+    if (passwords.next !== passwords.confirm) {
+      setPasswordError("New password and confirmation do not match.");
+      return;
+    }
 
-  // Prevent same password
-  if (passwords.current === passwords.next) {
-    setPasswordError(
-      "New password must be different from your current password."
-    );
-    return;
-  }
+    // Prevent same password
+    if (passwords.current === passwords.next) {
+      setPasswordError(
+        "New password must be different from your current password.",
+      );
+      return;
+    }
 
-  try {
-    setPasswordError("");
+    try {
+      setPasswordError("");
 
-    const token = localStorage.getItem("token");
+      const token = localStorage.getItem("token");
 
-    const response = await axios.patch(
-      "http://localhost:3000/api/merchant/profile/password",
-      {
-        currentPassword: passwords.current,
-        newPassword: passwords.next,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
+      const response = await axios.patch(
+        "http://localhost:3000/api/merchant/profile/password",
+        {
+          currentPassword: passwords.current,
+          newPassword: passwords.next,
         },
-      }
-    );
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
 
-    // console.log("Response: ", response.data)
+      // console.log("Response: ", response.data)
 
-    // Update security information after API success
-    const updatedSecurity = {
-      ...security,
-      lastPasswordUpdate: "Just now",
-    };
+      // Update security information after API success
+      const updatedSecurity = {
+        ...security,
+        lastPasswordUpdate: "Just now",
+      };
 
-    setSecurity(updatedSecurity);
+      setSecurity(updatedSecurity);
 
-    // Clear password fields
-    setPasswords({
-      current: "",
-      next: "",
-      confirm: "",
-    });
+      // Clear password fields
+      setPasswords({
+        current: "",
+        next: "",
+        confirm: "",
+      });
 
-    // Save settings
-    onSaveSettings(
-      {
-        ...settings,
-        ownerName: personal.ownerName,
-        email: resolvedEmail,
-        phone: personal.phone,
-        sellerType: resolvedSellerTypeKey,
-        notifications,
-        security: updatedSecurity,
-      },
-      response.data.message ||
-        "Merchant account password updated."
-    );
+      // Save settings
+      onSaveSettings(
+        {
+          ...settings,
+          ownerName: personal.ownerName,
+          email: resolvedEmail,
+          phone: personal.phone,
+          sellerType: resolvedSellerTypeKey,
+          notifications,
+          security: updatedSecurity,
+        },
+        response.data.message || "Merchant account password updated.",
+      );
+    } catch (error) {
+      // console.log("error: ",error)
 
-  } catch (error) {
-
-    // console.log("error: ",error)
-
-    setPasswordError(
-      error.response?.data?.message ||
-      "Unable to update your password. Please try again."
-    );
-  }
-};
-
+      setPasswordError(
+        error.response?.data?.message ||
+          "Unable to update your password. Please try again.",
+      );
+    }
+  };
 
   const handleToggleNotification = (key) => {
     const updated = { ...notifications, [key]: !notifications[key] };
@@ -457,6 +449,8 @@ const handlePasswordSubmit = async (e) => {
     Boolean(notifications.payoutSettlements) &&
     !notifications.marketingUpdates;
 
+  // console.log(`${API_URL}/${settings.documents.ownerPhotoUrl}`);
+
   return (
     <div className="flex flex-col gap-6 text-xs">
       {/* Merchant Account Summary Strip */}
@@ -466,8 +460,13 @@ const handlePasswordSubmit = async (e) => {
       >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="flex items-center gap-4 min-w-0">
-            <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-primary text-on-primary flex items-center justify-center font-bold text-lg tracking-tight shrink-0">
-              {ownerInitials}
+            <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl">
+              {/* {ownerInitials} */}
+              <img
+                src={`${API_URL}/${settings.documents.ownerPhotoUrl}`}
+                alt="Owner Profile"
+                className="w-full h-full rounded-2xl object-cover object-center"
+              />
             </div>
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
