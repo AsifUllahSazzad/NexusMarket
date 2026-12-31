@@ -4,24 +4,22 @@ import {
   normalizePhone,
 } from "../services/phoneNumberNormalization.js";
 
-// Reusable validation rules
-const nameRegex = /^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u;
-
-const passwordCharacterRegex = /[\d]|[^\p{L}\p{N}\s]/u;
+const nameRegex = /^[A-Za-z]+(?:[ .'\u2019-][A-Za-z]+)*$/;
+const passwordNumberSymbolRegex = /[\d\W_]/;
 
 // Buyer Registration Validator
 export const buyerRegistrationValidation = [
   // Full name
-  body("name")
+  body("fullName")
     .isString()
     .withMessage("Name must be a string.")
     .bail()
     .trim()
     .notEmpty()
-    .withMessage("Full name is required.")
+    .withMessage("Full legal name is required.")
     .bail()
-    .isLength({ min: 4 })
-    .withMessage("Name must be at least 4 characters.")
+    .isLength({ min: 4, max: 150 })
+    .withMessage("Name must be between 4 and 150 characters.")
     .bail()
     .matches(nameRegex)
     .withMessage(
@@ -30,26 +28,23 @@ export const buyerRegistrationValidation = [
 
   // Email
   body("email")
-    .isString()
-    .withMessage("Email must be a string.")
-    .bail()
     .trim()
     .notEmpty()
     .withMessage("Email is required.")
     .bail()
+    .isLength({ max: 200 })
+    .withMessage("Email is too long.")
+    .bail()
     .isEmail()
     .withMessage("Please enter a valid email address.")
     .bail()
-    .normalizeEmail(),
+    .customSanitizer((value) => value.toLowerCase()),
 
-  // Phone
+  // Bangladesh Mobile Number
   body("phone")
-    .isString()
-    .withMessage("Phone must be a string.")
-    .bail()
     .trim()
     .notEmpty()
-    .withMessage("Enter a valid Bangladesh mobile number.")
+    .withMessage("Phone number is required.")
     .bail()
     .customSanitizer(normalizePhone)
     .custom(isValidBDPhone)
@@ -57,9 +52,6 @@ export const buyerRegistrationValidation = [
 
   // Password
   body("password")
-    .isString()
-    .withMessage("Password must be a string.")
-    .bail()
     .notEmpty()
     .withMessage("Password is required.")
     .bail()
@@ -72,20 +64,34 @@ export const buyerRegistrationValidation = [
     .matches(/[a-z]/)
     .withMessage("Password must contain at least one lowercase letter.")
     .bail()
-    .matches(passwordCharacterRegex)
-    .withMessage("Password must contain at least one number or symbol."),
+    .matches(passwordNumberSymbolRegex)
+    .withMessage("Password must contain at least one number or symbol.")
+    .bail()
+    .custom((value) => Buffer.byteLength(value, "utf8") <= 72)
+    .withMessage("Password is too long."),
+
+  // Confirm Password
+  body("confirmPassword")
+    .notEmpty()
+    .withMessage("Please confirm your password.")
+    .bail()
+    .custom((value, { req }) => value === req.body.password)
+    .withMessage("Passwords do not match."),
 
   // Delivery city
   body("deliveryCity")
-    .isString()
-    .withMessage("Delivery city must be a string.")
-    .bail()
     .trim()
     .notEmpty()
-    .withMessage("Delivery city is required.")
+    .withMessage("Delivery city is required."),
+
+  body("streetAddress")
+    .optional({ values: "falsy" }) // skips "", null, undefined (also 0 and false)
+    .isString()
+    .withMessage("Street address must be a string")
     .bail()
-    .isLength({ min: 3 })
-    .withMessage("Delivery city must be at least 3 characters long."),
+    .trim()
+    .isLength({ min: 3, max: 200 })
+    .withMessage("Street address must be between 3 and 200 characters"),
 
   // Agreement
   body("agreed")

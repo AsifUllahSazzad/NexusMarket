@@ -21,37 +21,6 @@ import {
   saveMerchantDocument,
 } from "../utils/merchantStorage.js";
 
-// Check email is exists
-export const checkEmailAvailability = async (req, res) => {
-  try {
-    const email = req.query.email?.trim().toLowerCase();
-
-    if (!email) {
-      return res.status(400).json({
-        success: false,
-        message: "Email is required.",
-      });
-    }
-
-    const result = await pool.query(
-      `SELECT id FROM users WHERE LOWER(email) = $1 LIMIT 1`,
-      [email],
-    );
-
-    return res.status(200).json({
-      success: true,
-      available: result.rowCount === 0,
-    });
-  } catch (error) {
-    console.error("Check Email Error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Unable to check email availability.",
-    });
-  }
-};
-
 // Register Merchant
 export const registerMerchant = async (req, res, next) => {
   const {

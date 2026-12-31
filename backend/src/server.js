@@ -109,6 +109,8 @@ app.use("/api/merchant", merchantRoute);
 import productRoute from "./routes/product.routes.js";
 app.use("/api/merchant/products", productRoute);
 
+// Buyer
+
 /* ======================================
  5. ERROR HANDLING
  ====================================== */
