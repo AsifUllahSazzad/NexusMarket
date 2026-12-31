@@ -2,6 +2,8 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import pool from "./config/db.js";
+import path from "path";
+import { fileURLToPath } from "url";
 
 // Health Check Router
 import healthRoute from "./routes/health.routes.js";
@@ -46,6 +48,19 @@ app.use(
     limit: "10mb",
   }),
 );
+
+/* ======================================
+ 2.1 STATIC FILE CONFIGURATION
+ ====================================== */
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const uploadDirectory = path.resolve(__dirname, "./private_uploads");
+
+// console.log("Upload Directory:", uploadDirectory);
+
+app.use("/private_uploads", express.static(uploadDirectory));
 
 /* ======================================
  3. PUBLIC ROUTES
