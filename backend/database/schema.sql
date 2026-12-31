@@ -346,6 +346,38 @@ ON products(merchant_id, listing_status);
 -------------------------------------- End
 
 
+-- Buyer Profile
+CREATE TABLE buyer_profiles (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+    user_id BIGINT NOT NULL UNIQUE,
+
+    -- Delivery Information
+    delivery_city VARCHAR(100) NOT NULL,
+
+    street_address TEXT NOT NULL,
+
+    -- Timestamps
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    -- Foreign Key
+    CONSTRAINT fk_buyer_profile_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX idx_buyer_profiles_user_id
+ON buyer_profiles(user_id);
+
+CREATE INDEX idx_buyer_profiles_delivery_city
+ON buyer_profiles(delivery_city);
+-- ----------------------------------------------------
+
+
+
 --   -----------------------Check------------------------
 SELECT * FROM users;
 SELECT * FROM merchant_applications;
