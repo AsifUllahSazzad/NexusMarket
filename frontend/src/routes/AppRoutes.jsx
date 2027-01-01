@@ -70,6 +70,14 @@ const router = createBrowserRouter([
             path: "profile",
             element: null,
           },
+          {
+            pathl: "orders",
+            element: null,
+          },
+          {
+            path: "addresses",
+            element: null,
+          },
         ],
       },
     ],

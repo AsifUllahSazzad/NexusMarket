@@ -15,7 +15,7 @@ const BD_CITIES = [
   "Cox's Bazar",
   "Bogura",
   "Jessore",
-  "Savar"
+  "Savar",
 ];
 
 const ADDRESS_LABELS = ["Home", "Office", "Studio", "Other"];
@@ -28,7 +28,7 @@ const EMPTY_ADDRESS = {
   area: "",
   city: "Dhaka",
   postalCode: "",
-  isDefault: false
+  isDefault: false,
 };
 
 const validateAddressForm = (form) => {
@@ -54,15 +54,19 @@ const validateAddressForm = (form) => {
   const cleanPhone = rawPhone.replace(/[\s\-()]/g, "");
   if (!cleanPhone || cleanPhone === "+880" || cleanPhone === "880") {
     nextErrors.phone = "Contact phone number is required.";
-  } else if (!/^(\+8801[3-9]\d{8}|8801[3-9]\d{8}|01[3-9]\d{8})$/.test(cleanPhone)) {
-    nextErrors.phone = "Enter a valid Bangladesh mobile number (e.g. +880 1712-448910).";
+  } else if (
+    !/^(\+8801[3-9]\d{8}|8801[3-9]\d{8}|01[3-9]\d{8})$/.test(cleanPhone)
+  ) {
+    nextErrors.phone =
+      "Enter a valid Bangladesh mobile number (e.g. +880 1712-448910).";
   }
 
   const street = (form.street || "").trim();
   if (!street) {
     nextErrors.street = "Street / house address is required.";
   } else if (street.length < 5) {
-    nextErrors.street = "Enter a complete street address (at least 5 characters).";
+    nextErrors.street =
+      "Enter a complete street address (at least 5 characters).";
   } else if (street.length > 250) {
     nextErrors.street = "Street address cannot exceed 250 characters.";
   }
@@ -102,14 +106,14 @@ const FIELD_IDS = {
   street: "buyer-address-street",
   area: "buyer-address-area",
   city: "buyer-address-city-trigger",
-  postalCode: "buyer-address-postal"
+  postalCode: "buyer-address-postal",
 };
 
 export const BuyerAddresses = ({
   addresses = [],
   onSaveAddress,
   onDeleteAddress,
-  onSetDefaultAddress
+  onSetDefaultAddress,
 }) => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -125,7 +129,10 @@ export const BuyerAddresses = ({
     if (!isCityDropdownOpen) return;
 
     const handleOutsideClick = (event) => {
-      if (cityDropdownRef.current && !cityDropdownRef.current.contains(event.target)) {
+      if (
+        cityDropdownRef.current &&
+        !cityDropdownRef.current.contains(event.target)
+      ) {
         setIsCityDropdownOpen(false);
         setCitySearch("");
       }
@@ -183,7 +190,7 @@ export const BuyerAddresses = ({
       area: addr.area || "",
       city: addr.city || "",
       postalCode: addr.postalCode || "",
-      isDefault: Boolean(addr.isDefault)
+      isDefault: Boolean(addr.isDefault),
     });
     setErrors({});
     setTouched({});
@@ -253,7 +260,7 @@ export const BuyerAddresses = ({
       street: true,
       area: true,
       city: true,
-      postalCode: true
+      postalCode: true,
     });
     setErrors(nextErrors);
 
@@ -262,7 +269,7 @@ export const BuyerAddresses = ({
       setSubmitError(
         `Please fix the ${errorKeys.length} highlighted field${
           errorKeys.length === 1 ? "" : "s"
-        } above before saving.`
+        } above before saving.`,
       );
       const firstId = FIELD_IDS[errorKeys[0]];
       if (firstId) {
@@ -282,7 +289,7 @@ export const BuyerAddresses = ({
       area: form.area.trim(),
       city: form.city.trim(),
       postalCode: form.postalCode.trim(),
-      isDefault: form.isDefault
+      isDefault: form.isDefault,
     });
 
     closeForm();
@@ -303,7 +310,9 @@ export const BuyerAddresses = ({
         role="alert"
         className="mt-1.5 flex items-start gap-1 text-[11px] font-medium text-error leading-snug"
       >
-        <span className="material-symbols-outlined text-[14px] shrink-0 mt-px">error</span>
+        <span className="material-symbols-outlined text-[14px] shrink-0 mt-px">
+          error
+        </span>
         <span>{errors[field]}</span>
       </p>
     );
@@ -314,9 +323,12 @@ export const BuyerAddresses = ({
       {/* Header Bar */}
       <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-base font-bold text-on-surface">Saved Shipping Addresses</h2>
+          <h2 className="text-base font-bold text-on-surface">
+            Saved Shipping Addresses
+          </h2>
           <p className="text-xs text-on-surface-variant mt-0.5">
-            Manage delivery addresses and choose your default checkout destination
+            Manage delivery addresses and choose your default checkout
+            destination
           </p>
         </div>
 
@@ -325,7 +337,9 @@ export const BuyerAddresses = ({
           onClick={openAddForm}
           className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <span className="material-symbols-outlined text-sm">add_location_alt</span>
+          <span className="material-symbols-outlined text-sm">
+            add_location_alt
+          </span>
           <span>Add New Address</span>
         </button>
       </div>
@@ -340,10 +354,14 @@ export const BuyerAddresses = ({
           <div className="pb-3 border-b border-outline-variant/40 flex items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-on-surface">
-                {editingId ? "Edit Shipping Address" : "Add New Shipping Address"}
+                {editingId
+                  ? "Edit Shipping Address"
+                  : "Add New Shipping Address"}
               </h3>
               <p className="text-[11px] text-on-surface-variant mt-0.5">
-                All fields marked with <span className="text-error font-semibold">*</span> are required for accurate delivery.
+                All fields marked with{" "}
+                <span className="text-error font-semibold">*</span> are required
+                for accurate delivery.
               </p>
             </div>
             <button
@@ -367,7 +385,9 @@ export const BuyerAddresses = ({
                 id={FIELD_IDS.label}
                 value={form.label}
                 aria-invalid={Boolean(errors.label)}
-                aria-describedby={errors.label ? `${FIELD_IDS.label}-error` : undefined}
+                aria-describedby={
+                  errors.label ? `${FIELD_IDS.label}-error` : undefined
+                }
                 onChange={(e) => updateField("label", e.target.value)}
                 onBlur={() => handleFieldBlur("label")}
                 className={getInputClass("label", "cursor-pointer")}
@@ -395,7 +415,9 @@ export const BuyerAddresses = ({
                 maxLength={80}
                 aria-invalid={Boolean(errors.recipientName)}
                 aria-describedby={
-                  errors.recipientName ? `${FIELD_IDS.recipientName}-error` : undefined
+                  errors.recipientName
+                    ? `${FIELD_IDS.recipientName}-error`
+                    : undefined
                 }
                 onChange={(e) => updateField("recipientName", e.target.value)}
                 onBlur={() => handleFieldBlur("recipientName")}
@@ -417,7 +439,9 @@ export const BuyerAddresses = ({
                 type="tel"
                 value={form.phone}
                 aria-invalid={Boolean(errors.phone)}
-                aria-describedby={errors.phone ? `${FIELD_IDS.phone}-error` : undefined}
+                aria-describedby={
+                  errors.phone ? `${FIELD_IDS.phone}-error` : undefined
+                }
                 onChange={(e) => updateField("phone", e.target.value)}
                 onBlur={() => handleFieldBlur("phone")}
                 placeholder="+880 1712-448910"
@@ -440,7 +464,9 @@ export const BuyerAddresses = ({
               value={form.street}
               maxLength={250}
               aria-invalid={Boolean(errors.street)}
-              aria-describedby={errors.street ? `${FIELD_IDS.street}-error` : undefined}
+              aria-describedby={
+                errors.street ? `${FIELD_IDS.street}-error` : undefined
+              }
               onChange={(e) => updateField("street", e.target.value)}
               onBlur={() => handleFieldBlur("street")}
               placeholder="House, road, floor, or apartment number"
@@ -463,7 +489,9 @@ export const BuyerAddresses = ({
                 value={form.area}
                 maxLength={100}
                 aria-invalid={Boolean(errors.area)}
-                aria-describedby={errors.area ? `${FIELD_IDS.area}-error` : undefined}
+                aria-describedby={
+                  errors.area ? `${FIELD_IDS.area}-error` : undefined
+                }
                 onChange={(e) => updateField("area", e.target.value)}
                 onBlur={() => handleFieldBlur("area")}
                 placeholder="e.g. Dhanmondi"
@@ -485,7 +513,9 @@ export const BuyerAddresses = ({
                 aria-haspopup="listbox"
                 aria-expanded={isCityDropdownOpen}
                 aria-invalid={Boolean(errors.city)}
-                aria-describedby={errors.city ? `${FIELD_IDS.city}-error` : undefined}
+                aria-describedby={
+                  errors.city ? `${FIELD_IDS.city}-error` : undefined
+                }
                 onClick={() => {
                   setIsCityDropdownOpen((prev) => !prev);
                   setCitySearch("");
@@ -494,8 +524,8 @@ export const BuyerAddresses = ({
                   errors.city
                     ? "bg-error/[0.04] border-error text-on-surface"
                     : isCityDropdownOpen
-                    ? "bg-surface-container-low border-primary ring-2 ring-primary/20 text-on-surface"
-                    : "bg-surface-container-low border-outline-variant/60 hover:border-outline text-on-surface"
+                      ? "bg-surface-container-low border-primary ring-2 ring-primary/20 text-on-surface"
+                      : "bg-surface-container-low border-outline-variant/60 hover:border-outline text-on-surface"
                 }`}
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
@@ -504,7 +534,9 @@ export const BuyerAddresses = ({
                   </span>
                   <span
                     className={`truncate ${
-                      form.city.trim() ? "text-on-surface font-medium" : "text-outline"
+                      form.city.trim()
+                        ? "text-on-surface font-medium"
+                        : "text-outline"
                     }`}
                   >
                     {form.city.trim() || "Select your city"}
@@ -565,23 +597,27 @@ export const BuyerAddresses = ({
 
                     {citySearch.trim().length >= 2 &&
                       !BD_CITIES.some(
-                        (c) => c.toLowerCase() === citySearch.trim().toLowerCase()
+                        (c) =>
+                          c.toLowerCase() === citySearch.trim().toLowerCase(),
                       ) && (
                         <button
                           type="button"
                           onClick={() => handleSelectCity(citySearch.trim())}
                           className="w-full px-3.5 py-2.5 text-left text-xs text-primary font-semibold hover:bg-primary/[0.06] border-t border-outline-variant/40 flex items-center gap-1.5 cursor-pointer"
                         >
-                          <span className="material-symbols-outlined text-sm">add</span>
+                          <span className="material-symbols-outlined text-sm">
+                            add
+                          </span>
                           <span>Use &ldquo;{citySearch.trim()}&rdquo;</span>
                         </button>
                       )}
 
-                    {filteredCities.length === 0 && citySearch.trim().length < 2 && (
-                      <p className="px-3.5 py-3 text-xs text-on-surface-variant text-center">
-                        Type at least 2 characters to add a city.
-                      </p>
-                    )}
+                    {filteredCities.length === 0 &&
+                      citySearch.trim().length < 2 && (
+                        <p className="px-3.5 py-3 text-xs text-on-surface-variant text-center">
+                          Type at least 2 characters to add a city.
+                        </p>
+                      )}
                   </div>
                 </div>
               )}
@@ -604,12 +640,17 @@ export const BuyerAddresses = ({
                 value={form.postalCode}
                 aria-invalid={Boolean(errors.postalCode)}
                 aria-describedby={
-                  errors.postalCode ? `${FIELD_IDS.postalCode}-error` : undefined
+                  errors.postalCode
+                    ? `${FIELD_IDS.postalCode}-error`
+                    : undefined
                 }
                 onChange={(e) => updateField("postalCode", e.target.value)}
                 onBlur={() => handleFieldBlur("postalCode")}
                 placeholder="1209"
-                className={getInputClass("postalCode", "font-mono tabular-nums")}
+                className={getInputClass(
+                  "postalCode",
+                  "font-mono tabular-nums",
+                )}
               />
               {renderError("postalCode")}
             </div>
@@ -619,7 +660,9 @@ export const BuyerAddresses = ({
             <input
               type="checkbox"
               checked={form.isDefault}
-              onChange={(e) => setForm((prev) => ({ ...prev, isDefault: e.target.checked }))}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, isDefault: e.target.checked }))
+              }
               className="w-4 h-4 rounded accent-primary cursor-pointer"
             />
             <span className="font-medium text-on-surface">
@@ -632,7 +675,9 @@ export const BuyerAddresses = ({
               role="alert"
               className="px-3.5 py-2.5 rounded-xl bg-error/[0.06] border border-error/40 text-xs font-medium text-error flex items-center gap-2"
             >
-              <span className="material-symbols-outlined text-[16px] shrink-0">error</span>
+              <span className="material-symbols-outlined text-[16px] shrink-0">
+                error
+              </span>
               <span>{submitError}</span>
             </div>
           )}
@@ -659,7 +704,9 @@ export const BuyerAddresses = ({
       {/* Addresses Grid */}
       {addresses.length === 0 ? (
         <section className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-10 text-center space-y-3">
-          <p className="text-sm font-bold text-on-surface">No shipping addresses saved</p>
+          <p className="text-sm font-bold text-on-surface">
+            No shipping addresses saved
+          </p>
           <p className="text-xs text-on-surface-variant">
             Add your home or workplace delivery address for faster checkout.
           </p>
@@ -677,15 +724,21 @@ export const BuyerAddresses = ({
             <article
               key={addr.id}
               className={`bg-surface-container-lowest border rounded-2xl p-5 flex flex-col justify-between gap-4 ${
-                addr.isDefault ? "border-primary/60" : "border-outline-variant/60"
+                addr.isDefault
+                  ? "border-primary/60"
+                  : "border-outline-variant/60"
               }`}
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-outline-variant/40">
-                  <span className="font-bold text-sm text-on-surface">{addr.label}</span>
+                  <span className="font-bold text-sm text-on-surface">
+                    {addr.label}
+                  </span>
                   {addr.isDefault ? (
                     <span className="text-[11px] font-semibold text-primary inline-flex items-center gap-1">
-                      <span className="material-symbols-outlined text-sm">check_circle</span>
+                      <span className="material-symbols-outlined text-sm">
+                        check_circle
+                      </span>
                       <span>Default Shipping</span>
                     </span>
                   ) : (
@@ -699,13 +752,17 @@ export const BuyerAddresses = ({
                   )}
                 </div>
 
-                <p className="font-semibold text-on-surface">{addr.recipientName}</p>
+                <p className="font-semibold text-on-surface">
+                  {addr.recipientName}
+                </p>
                 <p className="text-on-surface-variant leading-relaxed">
                   {addr.street}
                   {addr.area ? `, ${addr.area}` : ""}, {addr.city}
                   {addr.postalCode ? ` ${addr.postalCode}` : ""}
                 </p>
-                <p className="font-mono tabular-nums text-on-surface-variant">{addr.phone}</p>
+                <p className="font-mono tabular-nums text-on-surface-variant">
+                  {addr.phone}
+                </p>
               </div>
 
               <div className="pt-3 border-t border-outline-variant/40 flex items-center justify-between gap-2">
@@ -714,7 +771,9 @@ export const BuyerAddresses = ({
                   onClick={() => openEditForm(addr)}
                   className="px-3 py-1.5 rounded-lg border border-outline-variant/60 hover:border-primary text-[11px] font-semibold text-on-surface hover:text-primary transition-colors inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <span className="material-symbols-outlined text-sm">edit</span>
+                  <span className="material-symbols-outlined text-sm">
+                    edit
+                  </span>
                   <span>Edit</span>
                 </button>
                 <button
@@ -722,7 +781,9 @@ export const BuyerAddresses = ({
                   onClick={() => onDeleteAddress(addr.id)}
                   className="px-3 py-1.5 rounded-lg border border-outline-variant/60 hover:border-error text-[11px] font-semibold text-error hover:bg-error/5 transition-colors inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <span className="material-symbols-outlined text-sm">delete</span>
+                  <span className="material-symbols-outlined text-sm">
+                    delete
+                  </span>
                   <span>Delete</span>
                 </button>
               </div>
@@ -733,4 +794,4 @@ export const BuyerAddresses = ({
     </div>
   );
 };
-export default BuyerAddresses
+export default BuyerAddresses;
