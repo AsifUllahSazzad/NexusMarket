@@ -15,6 +15,8 @@ import merchantDashboardLoader from "../merchant/loader/merchantDashboardLoader"
 import Registration from "../pages/auth/Registration";
 import MerchantRegistration from "../pages/auth/MerchantRegistration";
 import BuyerRegistration from "../pages/auth/BuyerRegistration";
+import BuyerMainScreen from "../pages/buyer/BuyerMainScreen";
+import buyerLoader from "../buyer/loader/buyerLoader";
 
 const router = createBrowserRouter([
   {
@@ -58,6 +60,17 @@ const router = createBrowserRouter([
         path: "/merchant/dashboard",
         element: <MerchantDashboardScreen />,
         loader: merchantDashboardLoader,
+      },
+      {
+        path: "/buyer",
+        element: <BuyerMainScreen />,
+        loader: buyerLoader,
+        children: [
+          {
+            path: "profile",
+            element: null,
+          },
+        ],
       },
     ],
   },
