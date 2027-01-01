@@ -108,3 +108,133 @@ export const findBuyerProfileByIdModel = async (userId) => {
 
   return result.rows[0] || null;
 };
+
+// Update buyer profile model
+
+export const updateBuyerProfileModel = async (buyerId, profileData) => {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // 1. Verify buyer account
+    const buyerResult = await client.query(
+      `
+        SELECT id
+        FROM users
+        WHERE id = $1 AND role = 'buyer'
+        FOR UPDATE;
+      `,
+      [buyerId],
+    );
+
+    if (buyerResult.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+
+    // 2. Update users table dynamically
+    const userFields = {
+      fullName: "full_name",
+      email: "email",
+      phone: "mobile_phone",
+    };
+
+    const userUpdates = [];
+    const userValues = [];
+
+    for (const [field, column] of Object.entries(userFields)) {
+      if (Object.prototype.hasOwnProperty.call(profileData, field)) {
+        userValues.push(profileData[field]);
+        userUpdates.push(`${column} = $${userValues.length}`);
+      }
+    }
+
+    if (userUpdates.length > 0) {
+      userValues.push(buyerId);
+
+      const userQuery = `
+        UPDATE users
+        SET
+          ${userUpdates.join(", ")},
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = $${userValues.length}
+          AND role = 'buyer';
+      `;
+
+      await client.query(userQuery, userValues);
+    }
+
+    // 3. Update buyer_profiles dynamically
+    const profileFields = {
+      deliveryCity: "delivery_city",
+      avatarUrl: "profile_picture",
+    };
+
+    const profileUpdates = [];
+    const profileValues = [];
+
+    for (const [field, column] of Object.entries(profileFields)) {
+      if (Object.prototype.hasOwnProperty.call(profileData, field)) {
+        profileValues.push(profileData[field]);
+        profileUpdates.push(`${column} = $${profileValues.length}`);
+      }
+    }
+
+    if (profileUpdates.length > 0) {
+      profileValues.push(buyerId);
+
+      const profileQuery = `
+        UPDATE buyer_profiles
+        SET
+          ${profileUpdates.join(", ")},
+          updated_at = CURRENT_TIMESTAMP
+        WHERE user_id = $${profileValues.length};
+      `;
+
+      const profileUpdateResult = await client.query(
+        profileQuery,
+        profileValues,
+      );
+
+      if (profileUpdateResult.rowCount === 0) {
+        await client.query("ROLLBACK");
+        return null;
+      }
+    }
+
+    // 4. Get updated buyer profile
+    const result = await client.query(
+      `
+        SELECT
+          u.id,
+          u.full_name,
+          u.email,
+          u.mobile_phone,
+          bp.delivery_city,
+          bp.profile_picture
+        FROM users u
+        INNER JOIN buyer_profiles bp
+          ON bp.user_id = u.id
+        WHERE u.id = $1
+          AND u.role = 'buyer';
+      `,
+      [buyerId],
+    );
+
+    if (result.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+
+    // 5. Commit transaction
+    await client.query("COMMIT");
+
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};

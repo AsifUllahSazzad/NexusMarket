@@ -17,7 +17,7 @@ import { storeValidation } from "../validators/storeProfileValidator.js";
 
 const router = Router();
 
-// All merchant routes below are protected.
+// All merchant routes below are protected
 router.use(authenticateToken);
 
 // Get Single Merchant Profile

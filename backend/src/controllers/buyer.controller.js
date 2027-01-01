@@ -4,6 +4,7 @@ import pool from "../config/db.js";
 import {
   createBuyerAccountModel,
   findBuyerProfileByIdModel,
+  updateBuyerProfileModel,
 } from "../models/buyerModel.js";
 
 // Buyer Registration
@@ -96,7 +97,7 @@ export const registerBuyerController = async (req, res, next) => {
       token,
       user: {
         id: buyer.id,
-        fullName: buyer.full_name,
+        fullName: buyer.fullName,
         email: buyer.email,
         role: buyer.role,
       },
@@ -151,6 +152,123 @@ export const getBuyerProfileController = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to retrieve buyer profile.",
+    });
+  }
+};
+
+// Update Buyer Profile
+
+export const updateBuyerProfileController = async (req, res) => {
+  try {
+    const buyerId = req.user.id;
+    const body = req.body;
+
+    const profileData = {};
+
+    // Check whether a field was actually provided
+    const hasField = (field) =>
+      Object.prototype.hasOwnProperty.call(body, field);
+
+    // 1. Full name (optional)
+    if (hasField("fullName")) {
+      if (typeof body.fullName !== "string" || !body.fullName.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid full name.",
+        });
+      }
+
+      profileData.fullName = body.fullName.trim();
+    }
+
+    // 2. Email (optional)
+    if (hasField("email")) {
+      if (typeof body.email !== "string" || !body.email.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid email address.",
+        });
+      }
+
+      profileData.email = body.email.trim().toLowerCase();
+    }
+
+    // 3. Phone (optional)
+    if (hasField("phone")) {
+      if (typeof body.phone !== "string" || !body.phone.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid phone number.",
+        });
+      }
+
+      profileData.phone = body.phone.trim();
+    }
+
+    // 4. Delivery city (optional)
+    if (hasField("deliveryCity")) {
+      if (typeof body.deliveryCity !== "string" || !body.deliveryCity.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid delivery city.",
+        });
+      }
+
+      profileData.deliveryCity = body.deliveryCity.trim();
+    }
+
+    // 5. Avatar (optional, null or empty string removes avatar)
+    if (hasField("avatarUrl")) {
+      if (body.avatarUrl !== null && typeof body.avatarUrl !== "string") {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid avatar URL.",
+        });
+      }
+
+      profileData.avatarUrl =
+        typeof body.avatarUrl === "string" && body.avatarUrl.trim()
+          ? body.avatarUrl.trim()
+          : null;
+    }
+
+    // Prevent empty requests
+    if (Object.keys(profileData).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No profile information provided.",
+      });
+    }
+
+    // Update profile
+    const updatedProfile = await updateBuyerProfileModel(buyerId, profileData);
+
+    if (!updatedProfile) {
+      return res.status(404).json({
+        success: false,
+        message: "Buyer profile not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Buyer profile updated successfully.",
+      profile: updatedProfile,
+    });
+  } catch (error) {
+    console.error("Update Buyer Profile Error:", error);
+
+    // Handle duplicate email
+    if (error.code === "23505") {
+      return res.status(409).json({
+        success: false,
+        message: "This email address is already registered.",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error.",
     });
   }
 };
