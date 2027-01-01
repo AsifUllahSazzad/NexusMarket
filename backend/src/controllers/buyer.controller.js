@@ -1,7 +1,10 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import pool from "../config/db.js";
-import { createBuyerAccountModel } from "../models/buyerModel.js";
+import {
+  createBuyerAccountModel,
+  findBuyerProfileByIdModel,
+} from "../models/buyerModel.js";
 
 // Buyer Registration
 export const registerBuyerController = async (req, res, next) => {
@@ -118,5 +121,36 @@ export const registerBuyerController = async (req, res, next) => {
     if (client) {
       client.release();
     }
+  }
+};
+
+// Get Buyer Single Profile
+export const getBuyerProfileController = async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const buyer = await findBuyerProfileByIdModel(userId);
+
+    // console.log("Buyer:-> ", buyer)
+
+    if (!buyer) {
+      return res.status(404).json({
+        success: false,
+        message: "Buyer profile not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Buyer profile retrieved successfully.",
+      data: buyer,
+    });
+  } catch (error) {
+    console.error("Get Buyer Profile Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve buyer profile.",
+    });
   }
 };

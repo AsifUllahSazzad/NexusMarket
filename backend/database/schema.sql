@@ -352,6 +352,9 @@ CREATE TABLE buyer_profiles (
 
     user_id BIGINT NOT NULL UNIQUE,
 
+    -- Profile Information
+    profile_picture TEXT DEFAULT NULL,
+
     -- Delivery Information
     delivery_city VARCHAR(100) NOT NULL,
 

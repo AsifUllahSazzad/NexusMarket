@@ -13,7 +13,7 @@ export const Login = ({
     initialRole === "merchant" ? "merchant" : "buyer",
   );
   const [email, setEmail] = useState(
-    initialRole === "merchant" ? "asif@gmail.com" : "buyer@example.com",
+    initialRole === "merchant" ? "asif@gmail.com" : "asifshanto@gmail.com",
   );
   const [password, setPassword] = useState("Sazzad123");
   const [showPassword, setShowPassword] = useState(false);
@@ -27,8 +27,10 @@ export const Login = ({
   useEffect(() => {
     const nextRole = initialRole === "merchant" ? "merchant" : "buyer";
     setLoginRole(nextRole);
-    setEmail(nextRole === "merchant" ? "asif@gmail.com" : "buyer@example.com");
-    setPassword("NexusSecure@2025");
+    setEmail(
+      nextRole === "merchant" ? "asif@gmail.com" : "asifshanto@gmail.com",
+    );
+    setPassword("Sazzad123");
     setShowPassword(false);
     setNotice("");
     setFormError("");
@@ -46,7 +48,7 @@ export const Login = ({
     if (role === "merchant") {
       setEmail("asif@gmail.com");
     } else {
-      setEmail("buyer@example.com");
+      setEmail("asifshanto@gmail.com");
     }
   };
 
@@ -103,7 +105,7 @@ export const Login = ({
       // Redirect based on authenticated account
       setTimeout(() => {
         if (user.role === "buyer") {
-          navigate("buyer");
+          navigate("/buyer");
         } else if (user.role === "merchant") {
           if (merchantApplicationStatus === "pending") {
             onMerchantStatusChange("pending");
@@ -137,6 +139,7 @@ export const Login = ({
     <div className="w-full flex-1 flex items-center justify-center py-6 sm:py-12 px-gutter">
       <div className="w-full max-w-lg bg-surface-container-lowest border border-outline-variant/60 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-xl relative overflow-hidden transition-colors">
         {/* Subtle Ambient Glow */}
+
         <div
           className={`absolute -top-12 -right-12 w-48 h-48 rounded-full blur-2xl pointer-events-none transition-colors duration-500 ${
             isMerchant ? "bg-secondary/12" : "bg-primary/10"
@@ -249,7 +252,7 @@ export const Login = ({
                   placeholder={
                     isMerchant
                       ? "e.g. merchant@nexus.market"
-                      : "e.g. buyer@example.com or +880 1712..."
+                      : "e.g. asifshanto@gmail.com or +880 1712..."
                   }
                   className="w-full h-11 sm:h-10 pl-9 pr-3 bg-surface-container-low border border-outline-variant/60 rounded-xl text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary"
                 />
