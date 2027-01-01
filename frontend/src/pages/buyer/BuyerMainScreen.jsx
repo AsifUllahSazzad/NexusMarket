@@ -13,6 +13,7 @@ import BuyerSecurity from "../../components/buyer/BuyerSecurity";
 import BuyerReviews from "../../components/buyer/BuyerReviews";
 import { ALL_MARKETPLACE_PRODUCTS } from "../../merchant/Tample Data/tampleData";
 import { useLoaderData, useLocation, useNavigate } from "react-router";
+import axios from "axios";
 
 const BuyerMainScreen = ({
   onNavigateApp = () => {},
@@ -183,12 +184,44 @@ const BuyerMainScreen = ({
     }
   }, [normalizedRoute, selectedOrderId]);
 
-  const handleSaveProfile = (updatedProfile) => {
-    onUpdateBuyerData((prev) => ({
-      ...prev,
-      profile: updatedProfile,
-    }));
-    notify("Personal information updated.");
+  const [emailError, setEmailError] = useState("");
+
+  const API_URL = "http://localhost:3000/api/buyer";
+
+  const handleSaveProfile = async (updatedProfile) => {
+    try {
+      setEmailError("");
+
+      const token = localStorage.getItem("token");
+
+      const response = await axios.patch(`${API_URL}/profile`, updatedProfile, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      });
+
+      onUpdateBuyerData((prev) => ({
+        ...prev,
+        profile: response.data.profile,
+      }));
+
+      setEmailError("");
+      notify("Personal information updated.");
+    } catch (error) {
+      const status = error.response?.status;
+      const message = error.response?.data?.message;
+
+      if (
+        status === 409 &&
+        message === "This email address is already registered."
+      ) {
+        setEmailError(message);
+        return;
+      }
+
+      notify(message || "Failed to update personal information.");
+    }
   };
 
   const handleSaveAddress = (address) => {
@@ -437,6 +470,7 @@ const BuyerMainScreen = ({
               profile={buyerProfileData}
               onSaveProfile={handleSaveProfile}
               onNavigateRoute={onNavigateRoute}
+              emailError={emailError}
             />
           ) : normalizedRoute === "/buyer/orders" ? (
             <BuyerOrders

@@ -19,8 +19,14 @@ const BD_CITIES = [
   "Savar",
 ];
 
-const BuyerProfile = ({ profile, onSaveProfile, onNavigateRoute }) => {
-  console.log("Buyer Profile: ", profile);
+const BuyerProfile = ({
+  profile,
+  onSaveProfile,
+  onNavigateRoute,
+  emailError,
+  onEmailChange,
+}) => {
+  // console.log("Buyer Profile: ", profile);
 
   const [isEditing, setIsEditing] = useState(false);
   const [form, setForm] = useState({
@@ -85,12 +91,19 @@ const BuyerProfile = ({ profile, onSaveProfile, onNavigateRoute }) => {
 
   const updateField = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+
+    // Clear local validation error
     if (errors[field]) {
       setErrors((prev) => {
         const next = { ...prev };
         delete next[field];
         return next;
       });
+    }
+
+    // Clear backend email error when email changes
+    if (field === "email") {
+      onEmailChange?.();
     }
   };
 
@@ -172,42 +185,64 @@ const BuyerProfile = ({ profile, onSaveProfile, onNavigateRoute }) => {
 
   const activeAvatarUrl = form.avatarUrl && !avatarBroken ? form.avatarUrl : "";
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+
     const nextErrors = {};
 
-    if (!form.fullName.trim() || form.fullName.trim().length < 2) {
-      nextErrors.fullName = "Enter your full name (at least 2 characters).";
+    if (!form.fullName.trim() || form.fullName.trim().length < 4) {
+      nextErrors.fullName = "Enter your full name (at least 4 characters).";
+    } else if (
+      !/^[A-Za-z]+(?:[ .'\u2019-][A-Za-z]+)*$/.test(form.fullName.trim())
+    ) {
+      nextErrors.fullName =
+        "Name can only contain letters, spaces, apostrophes, and hyphens.";
     }
+
+    const normalizedEmail = form.email.trim().toLowerCase();
+
     if (
-      !form.email.trim() ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())
+      !normalizedEmail ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
     ) {
       nextErrors.email = "Enter a valid email address.";
     }
+
     const cleanPhone = form.phone.replace(/[\s-]/g, "").trim();
-    if (!cleanPhone || cleanPhone.length < 8) {
+
+    if (!cleanPhone) {
       nextErrors.phone = "Enter a valid mobile phone number.";
+    } else if (!/^(?:\+?880|0)1[3-9]\d{8}$/.test(cleanPhone)) {
+      nextErrors.phone = "Enter a valid mobile number (e.g. 01712345678).";
     }
+
     if (!form.deliveryCity.trim()) {
       nextErrors.deliveryCity = "Enter your primary delivery city.";
     }
 
     setErrors(nextErrors);
+
     if (Object.keys(nextErrors).length > 0) return;
 
-    onSaveProfile({
-      ...profile,
-      fullName: form.fullName.trim(),
-      email: form.email.trim(),
-      phone: form.phone.trim(),
-      deliveryCity: form.deliveryCity.trim(),
-      avatarUrl: form.avatarUrl || "",
-    });
     setAvatarError("");
-    setIsCityDropdownOpen(false);
-    setCitySearch("");
-    setIsEditing(false);
+
+    try {
+      const success = await onSaveProfile({
+        fullName: form.fullName.trim(),
+        email: normalizedEmail,
+        phone: form.phone.trim(),
+        deliveryCity: form.deliveryCity.trim(),
+      });
+
+      // Close edit mode only after successful backend update
+      if (success === false) return;
+
+      setIsCityDropdownOpen(false);
+      setCitySearch("");
+      setIsEditing(false);
+    } catch (error) {
+      console.error("Buyer profile update failed:", error);
+    }
   };
 
   return (
@@ -383,26 +418,29 @@ const BuyerProfile = ({ profile, onSaveProfile, onNavigateRoute }) => {
             <label className="block font-medium text-on-surface mb-1.5">
               Email Address <span className="text-error">*</span>
             </label>
+
             <div className="relative flex items-center">
               <span className="material-symbols-outlined absolute left-3 text-outline text-base pointer-events-none">
                 mail
               </span>
+
               <input
                 type="email"
                 value={form.email}
                 disabled={!isEditing}
-                aria-invalid={Boolean(errors.email)}
+                aria-invalid={Boolean(errors.email || emailError)}
                 onChange={(e) => updateField("email", e.target.value)}
                 className={`w-full h-10 pl-9 pr-3 rounded-xl border focus:outline-none focus:ring-1 ${
                   !isEditing
                     ? "bg-surface-container-low/50 border-outline-variant/40 text-on-surface-variant cursor-default"
-                    : errors.email
+                    : errors.email || emailError
                       ? "bg-error/[0.04] border-error text-on-surface focus:ring-error"
                       : "bg-surface-container-low border-outline-variant/60 text-on-surface focus:ring-primary"
                 }`}
               />
             </div>
-            {errors.email && (
+
+            {(errors.email || emailError) && (
               <p
                 role="alert"
                 className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-error"
@@ -410,7 +448,7 @@ const BuyerProfile = ({ profile, onSaveProfile, onNavigateRoute }) => {
                 <span className="material-symbols-outlined text-[14px] shrink-0">
                   error
                 </span>
-                <span>{errors.email}</span>
+                <span>{errors.email || emailError}</span>
               </p>
             )}
           </div>
