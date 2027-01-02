@@ -26,7 +26,7 @@ const BuyerProfile = ({
   emailError,
   onEmailChange,
 }) => {
-  console.log("Buyer Profile: ", profile.buyer_addresses[0].delivery_city);
+  // console.log("Buyer Profile: ", profile.buyer_addresses[0].delivery_city);
 
   const [isEditing, setIsEditing] = useState(false);
   const [form, setForm] = useState({

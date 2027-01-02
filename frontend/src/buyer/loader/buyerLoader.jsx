@@ -12,21 +12,31 @@ const buyerLoader = async () => {
   }
 
   try {
-    // 2. Verify token and buyer access through backend
-    const response = await axios.get(`${API_URL}/profile`, {
+    const config = {
       headers: {
         Authorization: `Bearer ${token}`,
       },
-    });
+    };
 
-    // console.log(response.data.data);
+    // 2. Fetch buyer profile and addresses
+    const [profileResponse, addressResponse] = await Promise.all([
+      axios.get(`${API_URL}/profile`, config),
+      axios.get(`${API_URL}/addresses`, config),
+    ]);
 
-    // 3. Return buyer data
-    return response.data.data;
+    // 3. Extract buyer data
+    const buyerData = profileResponse.data.data;
+    const addresses = addressResponse.data.addresses || [];
+
+    // 4. Return combined data
+    return {
+      ...buyerData,
+      addresses,
+    };
   } catch (error) {
     console.error("Buyer loader error:", error);
 
-    // 4. Handle unauthorized access
+    // 5. Handle unauthorized access
     if (error.response?.status === 401 || error.response?.status === 403) {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
@@ -34,7 +44,6 @@ const buyerLoader = async () => {
       return redirect("/login");
     }
 
-    // 5. Handle other errors
     throw error;
   }
 };

@@ -42,12 +42,13 @@ const validateAddressForm = (form) => {
   const recipientName = (form.recipientName || "").trim();
   if (!recipientName) {
     nextErrors.recipientName = "Recipient name is required.";
-  } else if (recipientName.length < 2) {
-    nextErrors.recipientName = "Recipient name must be at least 2 characters.";
+  } else if (recipientName.length < 4) {
+    nextErrors.recipientName = "Recipient name must be at least 4 characters.";
   } else if (recipientName.length > 80) {
     nextErrors.recipientName = "Recipient name cannot exceed 80 characters.";
-  } else if (!/[a-zA-Z\u0980-\u09FF]/.test(recipientName)) {
-    nextErrors.recipientName = "Enter a valid recipient name.";
+  } else if (!/^[A-Za-z]+(?:[ .'\u2019-][A-Za-z]+)*$/.test(recipientName)) {
+    nextErrors.recipientName =
+      "Name can only contain letters, spaces, apostrophes, and hyphens.";
   }
 
   const rawPhone = (form.phone || "").trim();
@@ -250,9 +251,11 @@ export const BuyerAddresses = ({
     setCitySearch("");
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+
     const nextErrors = validateAddressForm(form);
+
     setTouched({
       label: true,
       recipientName: true,
@@ -262,37 +265,50 @@ export const BuyerAddresses = ({
       city: true,
       postalCode: true,
     });
+
     setErrors(nextErrors);
 
     const errorKeys = Object.keys(nextErrors);
+
     if (errorKeys.length > 0) {
       setSubmitError(
         `Please fix the ${errorKeys.length} highlighted field${
           errorKeys.length === 1 ? "" : "s"
         } above before saving.`,
       );
+
       const firstId = FIELD_IDS[errorKeys[0]];
+
       if (firstId) {
-        const el = document.getElementById(firstId);
-        el?.focus?.();
+        document.getElementById(firstId)?.focus();
       }
+
       return;
     }
 
     setSubmitError("");
-    onSaveAddress({
-      id: editingId || `addr-${Date.now()}`,
-      label: form.label.trim() || "Home",
-      recipientName: form.recipientName.trim(),
-      phone: form.phone.trim(),
-      street: form.street.trim(),
-      area: form.area.trim(),
-      city: form.city.trim(),
-      postalCode: form.postalCode.trim(),
-      isDefault: form.isDefault,
-    });
 
-    closeForm();
+    try {
+      await onSaveAddress({
+        id: editingId || null,
+        label: form.label.trim() || "Home",
+        recipientName: form.recipientName.trim(),
+        phone: form.phone.trim(),
+        street: form.street.trim(),
+        area: form.area.trim(),
+        city: form.city.trim(),
+        postalCode: form.postalCode.trim(),
+        isDefault: form.isDefault,
+      });
+
+      closeForm();
+    } catch (error) {
+      console.error("Save Address Error:", error);
+
+      setSubmitError(
+        error.message || "Failed to save address. Please try again.",
+      );
+    }
   };
 
   const getInputClass = (field, extra = "") =>

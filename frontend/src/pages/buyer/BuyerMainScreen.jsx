@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import BuyerSidebar from "../../components/buyer/BuyerSidebar";
 import BuyerHeader from "../../components/buyer/BuyerHeader";
 import BuyerDashboard from "./BuyerDashboard";
@@ -14,6 +14,29 @@ import BuyerReviews from "../../components/buyer/BuyerReviews";
 import { ALL_MARKETPLACE_PRODUCTS } from "../../merchant/Tample Data/tampleData";
 import { useLoaderData, useLocation, useNavigate } from "react-router";
 import axios from "axios";
+
+const API_URL = "http://localhost:3000/api/buyer";
+const mergeSavedAddress = (currentAddresses = [], savedAddress) => {
+  const exists = currentAddresses.some(
+    (address) => String(address.id) === String(savedAddress.id),
+  );
+
+  let nextList = exists
+    ? currentAddresses.map((address) =>
+        String(address.id) === String(savedAddress.id) ? savedAddress : address,
+      )
+    : [savedAddress, ...currentAddresses];
+
+  // Only one address can be the default address.
+  if (savedAddress.isDefault) {
+    nextList = nextList.map((address) => ({
+      ...address,
+      isDefault: String(address.id) === String(savedAddress.id),
+    }));
+  }
+
+  return nextList;
+};
 
 const BuyerMainScreen = ({
   onNavigateApp = () => {},
@@ -44,7 +67,17 @@ const BuyerMainScreen = ({
 }) => {
   const buyerProfileData = useLoaderData();
 
-  console.log("Buyer Profile Data->",buyerProfileData)
+  // Local address state for immediate UI updates
+  const [addresses, setAddresses] = useState(
+    () => buyerProfileData?.addresses || [],
+  );
+
+  // Synchronize local state when React Router reloads loader data
+  useEffect(() => {
+    setAddresses(buyerProfileData?.addresses || []);
+  }, [buyerProfileData?.addresses]);
+
+  // console.log("Buyer Profile Data->", buyerProfileData);
 
   const [bannerMessage, setBannerMessage] = useState("");
 
@@ -186,8 +219,6 @@ const BuyerMainScreen = ({
 
   const [emailError, setEmailError] = useState("");
 
-  const API_URL = "http://localhost:3000/api/buyer";
-
   const handleSaveProfile = async (updatedProfile) => {
     try {
       setEmailError("");
@@ -224,43 +255,105 @@ const BuyerMainScreen = ({
     }
   };
 
-  const handleSaveAddress = (address) => {
-    onUpdateBuyerData((prev) => {
-      const exists = prev.addresses.some((a) => a.id === address.id);
-      let nextList = exists
-        ? prev.addresses.map((a) => (a.id === address.id ? address : a))
-        : [address, ...prev.addresses];
+  // Save or Update address
+  const handleSaveAddress = async (address) => {
+    try {
+      const token = localStorage.getItem("token");
 
-      if (address.isDefault) {
-        nextList = nextList.map((a) => ({
-          ...a,
-          isDefault: a.id === address.id,
-        }));
-      }
-      return { ...prev, addresses: nextList };
-    });
-    notify("Shipping address saved.");
+      const payload = {
+        addressLabel: address.label,
+        recipientName: address.recipientName,
+        contactPhone: address.phone,
+        streetAddress: address.street,
+        areaThana: address.area,
+        deliveryCity: address.city,
+        postalCode: address.postalCode,
+        isDefault: address.isDefault,
+      };
+
+      // Create or update address
+      const response = address.id
+        ? await axios.put(`${API_URL}/addresses/${address.id}`, payload, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          })
+        : await axios.post(`${API_URL}/addresses`, payload, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          });
+
+      const savedAddress = response.data.address;
+
+      // 1. Update the address page immediately
+      setAddresses((prev) => mergeSavedAddress(prev, savedAddress));
+
+      // 2. Keep the parent buyer data synchronized
+      onUpdateBuyerData((prev) => ({
+        ...prev,
+        addresses: mergeSavedAddress(prev.addresses || [], savedAddress),
+      }));
+
+      notify("Shipping address saved.");
+
+      return savedAddress;
+    } catch (error) {
+      console.error(
+        "Save Shipping Address Error:",
+        error.response?.data || error.message,
+      );
+
+      throw new Error(
+        error.response?.data?.message ||
+          "Failed to save shipping address. Please try again.",
+      );
+    }
   };
 
   const handleDeleteAddress = (addressId) => {
-    onUpdateBuyerData((prev) => {
-      const remaining = prev.addresses.filter((a) => a.id !== addressId);
-      if (remaining.length > 0 && !remaining.some((a) => a.isDefault)) {
-        remaining[0] = { ...remaining[0], isDefault: true };
+    const removeAddress = (currentAddresses = []) => {
+      const remaining = currentAddresses.filter(
+        (address) => String(address.id) !== String(addressId),
+      );
+
+      if (
+        remaining.length > 0 &&
+        !remaining.some((address) => address.isDefault)
+      ) {
+        remaining[0] = {
+          ...remaining[0],
+          isDefault: true,
+        };
       }
-      return { ...prev, addresses: remaining };
-    });
+
+      return remaining;
+    };
+
+    setAddresses((prev) => removeAddress(prev));
+
+    onUpdateBuyerData((prev) => ({
+      ...prev,
+      addresses: removeAddress(prev.addresses || []),
+    }));
+
     notify("Shipping address removed.");
   };
 
   const handleSetDefaultAddress = (addressId) => {
+    const updateDefault = (currentAddresses = []) =>
+      currentAddresses.map((address) => ({
+        ...address,
+        isDefault: String(address.id) === String(addressId),
+      }));
+
+    setAddresses((prev) => updateDefault(prev));
+
     onUpdateBuyerData((prev) => ({
       ...prev,
-      addresses: prev.addresses.map((a) => ({
-        ...a,
-        isDefault: a.id === addressId,
-      })),
+      addresses: updateDefault(prev.addresses || []),
     }));
+
     notify("Default shipping address updated.");
   };
 
@@ -482,7 +575,7 @@ const BuyerMainScreen = ({
             />
           ) : normalizedRoute === "/buyer/addresses" ? (
             <BuyerAddresses
-              addresses={buyerData.addresses}
+              addresses={addresses}
               onSaveAddress={handleSaveAddress}
               onDeleteAddress={handleDeleteAddress}
               onSetDefaultAddress={handleSetDefaultAddress}
