@@ -355,14 +355,8 @@ CREATE TABLE buyer_profiles (
     -- Profile Information
     profile_picture TEXT DEFAULT NULL,
 
-    -- Delivery Information
-    delivery_city VARCHAR(100) NOT NULL,
-
-    street_address TEXT NOT NULL,
-
     -- Timestamps
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     -- Foreign Key
@@ -374,11 +368,93 @@ CREATE TABLE buyer_profiles (
 
 CREATE INDEX idx_buyer_profiles_user_id
 ON buyer_profiles(user_id);
-
-CREATE INDEX idx_buyer_profiles_delivery_city
-ON buyer_profiles(delivery_city);
 -- ----------------------------------------------------
 
+-- Buyer Addresses
+CREATE TABLE buyer_addresses (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+    -- Buyer Relationship
+    buyer_id BIGINT NOT NULL,
+
+    -- Address Information
+    address_label VARCHAR(50),
+
+    recipient_name VARCHAR(150),
+
+    contact_phone VARCHAR(20),
+
+    -- Location Information
+    delivery_city VARCHAR(100) NOT NULL,
+
+    area_thana VARCHAR(150),
+
+    -- Detailed Address
+    street_address TEXT,
+
+    postal_code VARCHAR(20),
+
+    -- Default Address
+    is_default BOOLEAN NOT NULL DEFAULT FALSE,
+
+    -- Timestamps
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    -- Foreign Key
+    CONSTRAINT fk_buyer_address_profile
+        FOREIGN KEY (buyer_id)
+        REFERENCES buyer_profiles(id)
+        ON DELETE CASCADE,
+
+    -- Validation
+    CONSTRAINT chk_address_label
+        CHECK (
+            address_label IS NULL
+            OR LENGTH(TRIM(address_label)) > 0
+        ),
+
+    CONSTRAINT chk_recipient_name
+        CHECK (
+            recipient_name IS NULL
+            OR LENGTH(TRIM(recipient_name)) > 0
+        ),
+
+    CONSTRAINT chk_contact_phone
+        CHECK (
+            contact_phone IS NULL
+            OR LENGTH(TRIM(contact_phone)) > 0
+        ),
+
+    CONSTRAINT chk_delivery_city
+        CHECK (LENGTH(TRIM(delivery_city)) > 0),
+
+    CONSTRAINT chk_area_thana
+        CHECK (
+            area_thana IS NULL
+            OR LENGTH(TRIM(area_thana)) > 0
+        ),
+
+    CONSTRAINT chk_street_address
+        CHECK (
+            street_address IS NULL
+            OR LENGTH(TRIM(street_address)) > 0
+        )
+);
+
+-- Indexes
+CREATE INDEX idx_buyer_addresses_buyer_id
+ON buyer_addresses(buyer_id);
+
+CREATE INDEX idx_buyer_addresses_delivery_city
+ON buyer_addresses(delivery_city);
+
+-- Only one default address per buyer
+CREATE UNIQUE INDEX idx_buyer_addresses_default
+ON buyer_addresses(buyer_id)
+WHERE is_default = TRUE;
+-- ---------------------------------------------------
 
 
 --   -----------------------Check------------------------
@@ -388,6 +464,7 @@ select * from merchant_application_resubmissions;
 SELECT * FROM merchant_stores;
 SELECT * FROM products;
 SELECT * FROM buyer_profiles;
+SELECT * FROM buyer_addresses;
 
 
 DELETE FROM users WHERE email = 'asif@gmail.com';
@@ -408,3 +485,4 @@ DROP TABLE merchant_application_resubmissions CASCADE;
 DROP TABLE merchant_stores CASCADE;
 DROP TABLE products CASCADE;
 DROP TABLE buyer_profiles CASCADE;
+DROP TABLE buyer_addresses CASCADE;
