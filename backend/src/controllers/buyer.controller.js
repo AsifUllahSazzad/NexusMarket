@@ -3,7 +3,10 @@ import jwt from "jsonwebtoken";
 import pool from "../config/db.js";
 import {
   createBuyerAccountModel,
+  createBuyerAddressModel,
   findBuyerProfileByIdModel,
+  getBuyerAddressesModel,
+  updateBuyerAddressModel,
   updateBuyerProfileModel,
 } from "../models/buyerModel.js";
 
@@ -157,7 +160,6 @@ export const getBuyerProfileController = async (req, res) => {
 };
 
 // Update Buyer Profile
-
 export const updateBuyerProfileController = async (req, res) => {
   try {
     const buyerId = req.user.id;
@@ -269,6 +271,169 @@ export const updateBuyerProfileController = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Internal server error.",
+    });
+  }
+};
+
+// Add Shipping Address for Buyer
+export const createBuyerAddressController = async (req, res) => {
+  try {
+    // 1. Get authenticated buyer ID
+    const buyerId = req.user.id;
+
+    // 2. Get address information
+    const {
+      addressLabel,
+      recipientName,
+      contactPhone,
+      streetAddress,
+      areaThana,
+      deliveryCity,
+      postalCode,
+      isDefault,
+    } = req.body;
+
+    // 4. Prepare address data
+    const addressData = {
+      addressLabel: addressLabel.trim(),
+      recipientName: recipientName.trim(),
+      contactPhone: contactPhone.trim(),
+      streetAddress: streetAddress.trim(),
+      areaThana: areaThana.trim(),
+      deliveryCity: deliveryCity.trim(),
+      postalCode: postalCode?.trim() || null,
+      isDefault: isDefault === true,
+    };
+
+    // 5. Create address
+    const savedAddress = await createBuyerAddressModel(buyerId, addressData);
+
+    // 6. Send response
+    return res.status(201).json({
+      success: true,
+      message: "Shipping address created successfully.",
+      address: savedAddress,
+    });
+  } catch (error) {
+    console.error("Create Buyer Address Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error while creating shipping address.",
+    });
+  }
+};
+
+// Get Buyer Addresses
+export const getBuyerAddressesController = async (req, res) => {
+  try {
+    // 1. Get authenticated buyer ID
+    const buyerId = req.user.id;
+
+    // 2. Get buyer addresses
+    const addresses = await getBuyerAddressesModel(buyerId);
+
+    // console.log("Buyer Addresses:-> ", addresses);
+
+    // 3. Return response
+    return res.status(200).json({
+      success: true,
+      message: "Buyer addresses retrieved successfully.",
+      addresses,
+    });
+  } catch (error) {
+    console.error("Get Buyer Addresses Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error while retrieving buyer addresses.",
+    });
+  }
+};
+
+// Update Buyer Address
+export const updateBuyerAddressController = async (req, res) => {
+  try {
+    // 1. Get authenticated buyer ID
+    const buyerId = req.user.id;
+
+    // 2. Get address ID
+    const { addressId } = req.params;
+
+    // 3. Get updated address information
+    const {
+      addressLabel,
+      recipientName,
+      contactPhone,
+      streetAddress,
+      areaThana,
+      deliveryCity,
+      postalCode,
+      isDefault,
+    } = req.body;
+
+    // 4. Validate address ID
+    if (!/^\d+$/.test(addressId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid address ID.",
+      });
+    }
+
+    // 5. Validate required fields
+    if (
+      !addressLabel?.trim() ||
+      !recipientName?.trim() ||
+      !contactPhone?.trim() ||
+      !streetAddress?.trim() ||
+      !areaThana?.trim() ||
+      !deliveryCity?.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide all required address fields.",
+      });
+    }
+
+    // 6. Prepare address data
+    const addressData = {
+      addressLabel: addressLabel.trim(),
+      recipientName: recipientName.trim(),
+      contactPhone: contactPhone.trim(),
+      streetAddress: streetAddress.trim(),
+      areaThana: areaThana.trim(),
+      deliveryCity: deliveryCity.trim(),
+      postalCode: postalCode?.trim() || null,
+      isDefault: isDefault === true,
+    };
+
+    // 7. Update buyer address
+    const updatedAddress = await updateBuyerAddressModel(
+      buyerId,
+      addressId,
+      addressData,
+    );
+
+    // 8. Check address existence and ownership
+    if (!updatedAddress) {
+      return res.status(404).json({
+        success: false,
+        message: "Shipping address not found.",
+      });
+    }
+
+    // 9. Return updated address
+    return res.status(200).json({
+      success: true,
+      message: "Shipping address updated successfully.",
+      address: updatedAddress,
+    });
+  } catch (error) {
+    console.error("Update Buyer Address Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error while updating shipping address.",
     });
   }
 };
