@@ -26,14 +26,14 @@ const BuyerProfile = ({
   emailError,
   onEmailChange,
 }) => {
-  // console.log("Buyer Profile: ", profile);
+  console.log("Buyer Profile: ", profile.buyer_addresses[0].delivery_city);
 
   const [isEditing, setIsEditing] = useState(false);
   const [form, setForm] = useState({
     fullName: profile?.full_name || "",
     email: profile?.email || "",
     phone: profile?.mobile_phone || "",
-    deliveryCity: profile?.delivery_city || "",
+    deliveryCity: profile?.buyer_addresses[0]?.delivery_city || "",
     avatarUrl: profile?.buyer_profile_picture || "",
   });
   const [errors, setErrors] = useState({});
@@ -49,7 +49,7 @@ const BuyerProfile = ({
       fullName: profile?.full_name || "",
       email: profile?.email || "",
       phone: profile?.mobile_phone || "",
-      deliveryCity: profile?.delivery_city || "",
+      deliveryCity: profile?.buyer_addresses[0]?.delivery_city || "",
       avatarUrl: profile?.buyer_profile_picture || "",
     });
     setAvatarBroken(false);
@@ -112,7 +112,7 @@ const BuyerProfile = ({
       fullName: profile?.full_name || "",
       email: profile?.email || "",
       phone: profile?.mobile_phone || "",
-      deliveryCity: profile?.delivery_city || "",
+      deliveryCity: profile?.buyer_addresses[0]?.delivery_city || "",
       avatarUrl: profile?.buyer_profile_picture || "",
     });
     setErrors({});
@@ -685,7 +685,7 @@ const BuyerProfile = ({
           <div className="flex items-center justify-between gap-3">
             <dt className="text-on-surface-variant">Delivery Hub</dt>
             <dd className="font-medium text-on-surface">
-              {profile?.delivery_city}
+              {profile?.buyer_addresses[0]?.delivery_city}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-3">

@@ -44,7 +44,7 @@ const BuyerMainScreen = ({
 }) => {
   const buyerProfileData = useLoaderData();
 
-  // console.log("Buyer Profile Data->",buyerProfileData)
+  console.log("Buyer Profile Data->",buyerProfileData)
 
   const [bannerMessage, setBannerMessage] = useState("");
 
